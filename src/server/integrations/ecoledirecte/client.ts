@@ -120,7 +120,8 @@ export class EcoleDirecteClient {
         body: method === "POST" ? `data=${encodeURIComponent(JSON.stringify(body))}` : undefined,
         signal: AbortSignal.timeout(TIMEOUT_MS),
       });
-    } catch {
+    } catch (error) {
+      console.info(`[ecoledirecte] réseau : ${(error as Error).message}`);
       throw new EcoleDirecteError("Impossible de joindre École Directe. Vérifie ta connexion et réessaie.");
     }
 
@@ -141,7 +142,8 @@ export class EcoleDirecteClient {
     try {
       json = JSON.parse(text);
     } catch {
-      throw new EcoleDirecteError("Réponse inattendue d'École Directe. Réessaie dans quelques minutes.");
+      console.info(`[ecoledirecte] réponse non JSON (HTTP ${res.status}) : ${text.slice(0, 200)}`);
+      throw new EcoleDirecteError(`Réponse inattendue d'École Directe (HTTP ${res.status}). Réessaie dans quelques minutes.`);
     }
     if (json.token) this.token = json.token;
     return json;
@@ -149,8 +151,9 @@ export class EcoleDirecteClient {
 
   private ensureOk<T>(res: EdResponse<T>, context: string): T {
     if (res.code === 200) return res.data as T;
-    if (res.code === 520 || res.code === 525) throw new EcoleDirecteError("Session École Directe expirée.", res.code);
-    throw new EcoleDirecteError(res.message || `${context} : erreur École Directe (code ${res.code}).`, res.code);
+    console.info(`[ecoledirecte] ${context} : code ${res.code}${res.message ? ` (${res.message})` : ""}`);
+    if (res.code === 520 || res.code === 525) throw new EcoleDirecteError(`Session École Directe expirée (code ${res.code}).`, res.code);
+    throw new EcoleDirecteError(`${context} : erreur École Directe (code ${res.code}${res.message ? ` : ${res.message}` : ""}).`, res.code);
   }
 
   async login(identifiant: string, motdepasse: string, fa?: EdFa | null): Promise<EdLoginResult> {
@@ -164,11 +167,21 @@ export class EcoleDirecteClient {
       ...(fa ? { fa: [fa] } : {}),
     });
 
+    console.info(`[ecoledirecte] connexion : code ${res.code}${res.message ? ` (${res.message})` : ""}`);
     if (res.code === 250) return { status: "2fa" };
-    if (res.code === 505) throw new EcoleDirecteError("Identifiant ou mot de passe incorrect.", 505);
+    if (res.code === 505) {
+      throw new EcoleDirecteError(
+        "École Directe refuse cet identifiant ou ce mot de passe (code 505). Vérifie-les sur ecoledirecte.com. " +
+          "Si tu te connectes d'habitude avec EduConnect ou l'ENT de ta région, ces identifiants-là ne marchent pas ici : " +
+          "il faut un identifiant École Directe propre (voir l'aide).",
+        505,
+      );
+    }
     if (res.code === 516) throw new EcoleDirecteError("Ton établissement a désactivé l'accès à École Directe.", 516);
     if (res.code === 517) throw new EcoleDirecteError("École Directe a refusé la connexion (version). Réessaie plus tard.", 517);
-    if (res.code !== 200) throw new EcoleDirecteError(res.message || `Connexion refusée (code ${res.code}).`, res.code);
+    if (res.code !== 200) {
+      throw new EcoleDirecteError(`Connexion refusée par École Directe (code ${res.code}${res.message ? ` : ${res.message}` : ""}).`, res.code);
+    }
 
     this.twoFaToken = "";
     return { status: "ok", students: studentsFrom(res.data?.accounts ?? []) };
@@ -191,7 +204,8 @@ export class EcoleDirecteClient {
   async answerSecurityQuestion(rawChoice: string): Promise<EdFa> {
     const res = await this.call<{ cn: string; cv: string }>("/connexion/doubleauth.awp?verbe=post", { choix: rawChoice });
     if (res.code !== 200 || !res.data?.cn) {
-      throw new EcoleDirecteError("Mauvaise réponse à la question de sécurité. Réessaie.", res.code);
+      console.info(`[ecoledirecte] double authentification : code ${res.code}${res.message ? ` (${res.message})` : ""}`);
+      throw new EcoleDirecteError(`Réponse refusée par École Directe (code ${res.code}). Vérifie ta réponse et réessaie.`, res.code);
     }
     return { cn: res.data.cn, cv: res.data.cv };
   }
