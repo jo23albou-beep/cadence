@@ -78,8 +78,10 @@ export async function deleteSubject(id: string) {
 }
 
 export async function completeOnboarding(input: OnboardingInput) {
+  let connectSchool = false;
   const result = await run(async ({ user, now }) => {
     const data = onboardingSchema.parse(input);
+    connectSchool = data.connectSchool;
     await db.transaction(async (tx) => {
       await tx.update(users).set({ name: data.name, level: data.level, onboardedAt: new Date().toISOString() }).where(eq(users.id, user.id));
       await tx.update(preferences).set(data.preferences).where(eq(preferences.userId, user.id));
@@ -90,7 +92,7 @@ export async function completeOnboarding(input: OnboardingInput) {
     await replan(user.id);
     return undefined;
   });
-  if (result.ok) redirect("/");
+  if (result.ok) redirect(connectSchool ? "/?connecter=ecoledirecte" : "/");
   return result;
 }
 

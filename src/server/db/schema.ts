@@ -164,16 +164,22 @@ export const workSessions = sqliteTable(
 );
 
 /** V2 : comptes Pronote / École Directe. Le jeton est chiffré (AES-256-GCM) avant stockage. */
-export const schoolConnections = sqliteTable("school_connections", {
+export const schoolConnections = sqliteTable(
+  "school_connections",
+  {
   id: id(),
   userId: userId(),
   provider: text("provider", { enum: ["pronote", "ecoledirecte"] }).notNull(),
   status: text("status", { enum: ["connected", "error", "disconnected"] }).notNull(),
   encryptedToken: text("encrypted_token"),
+  /** Élève connecté, affiché dans les réglages (« Léa Martin · 1ère 3 »). */
+  accountLabel: text("account_label"),
   lastSyncAt: text("last_sync_at"),
   lastError: text("last_error"),
   createdAt: createdAt(),
-});
+  },
+  (t) => [uniqueIndex("school_connections_provider_idx").on(t.userId, t.provider)],
+);
 
 export type User = typeof users.$inferSelect;
 export type Preferences = typeof preferences.$inferSelect;
@@ -182,3 +188,4 @@ export type CalendarEvent = typeof events.$inferSelect;
 export type Task = typeof tasks.$inferSelect;
 export type WorkSession = typeof workSessions.$inferSelect;
 export type PlanRun = typeof planRuns.$inferSelect;
+export type SchoolConnection = typeof schoolConnections.$inferSelect;

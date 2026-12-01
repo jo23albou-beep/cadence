@@ -4,7 +4,7 @@ import {
   AlertTriangle,
   ArrowRight,
   BookOpen,
-  CalendarDays,
+  GraduationCap,
   Check,
   Dumbbell,
   Flame,
@@ -13,8 +13,10 @@ import {
   X,
 } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useOptimistic, useState, useTransition } from "react";
 import { toast } from "sonner";
+import { EcoleDirecteDialog } from "@/components/school/ecoledirecte-dialog";
 import { offerTaskCompletion, SessionDialog } from "@/components/sessions/session-dialog";
 import { PageHeader } from "@/components/shell/page-header";
 import { TaskDialog } from "@/components/tasks/task-dialog";
@@ -28,12 +30,24 @@ import { type DateStr, formatDateLong, formatDuration, formatMinute, relativeDay
 import { setSessionStatus } from "@/server/actions/sessions";
 import { setTaskDone } from "@/server/actions/tasks";
 import type { Subject } from "@/server/db/schema";
-import type { getDashboardData, OccurrenceView, SessionView, TaskView } from "@/server/queries";
+import type { getDashboardData, OccurrenceView, SchoolConnectionView, SessionView, TaskView } from "@/server/queries";
 
 type Data = Awaited<ReturnType<typeof getDashboardData>>;
 
-export function DashboardView(props: Data & { subjects: Subject[]; name: string; today: DateStr; nowMinute: number }) {
+export function DashboardView(
+  props: Data & {
+    subjects: Subject[];
+    name: string;
+    today: DateStr;
+    nowMinute: number;
+    school: SchoolConnectionView | null;
+    manualClasses: boolean;
+    openSchoolDialog: boolean;
+  },
+) {
   const { today, nowMinute, subjects } = props;
+  const router = useRouter();
+  const [schoolDialog, setSchoolDialog] = useState(props.openSchoolDialog);
   const [openSession, setOpenSession] = useState<SessionView | null>(null);
   const [editingTask, setEditingTask] = useState<TaskView | null>(null);
   const [creatingTask, setCreatingTask] = useState(false);
@@ -87,20 +101,27 @@ export function DashboardView(props: Data & { subjects: Subject[]; name: string;
         }
       />
 
-      {!props.hasEvents ? (
+      {!props.school ? (
         <Card className="mb-6 flex flex-col items-start gap-4 p-5 sm:flex-row sm:items-center">
-          <div className="grid size-11 shrink-0 place-items-center rounded-2xl bg-[color-mix(in_oklab,var(--accent)_12%,var(--surface))] text-accent">
-            <CalendarDays className="size-5" />
+          <div className="grid size-11 shrink-0 place-items-center rounded-2xl bg-[color-mix(in_oklab,#0ea5e9_14%,var(--surface))] text-[#0284c7]">
+            <GraduationCap className="size-5" />
           </div>
           <div className="flex-1">
-            <p className="font-semibold">Ajoute ton emploi du temps</p>
-            <p className="text-sm text-muted">Cadence a besoin de connaître tes cours et activités pour placer ton travail au bon moment.</p>
+            <p className="font-semibold">Connecte ton compte École Directe</p>
+            <p className="text-sm text-muted">
+              Ton emploi du temps, tes devoirs et tes contrôles arrivent tout seuls, et ton planning se met à jour à chaque nouveau devoir.
+            </p>
           </div>
-          <Link href="/emploi-du-temps">
-            <Button variant="primary">
-              Commencer <ArrowRight className="size-4" />
+          <div className="flex flex-wrap gap-2">
+            {!props.hasEvents ? (
+              <Link href="/emploi-du-temps">
+                <Button variant="ghost">Saisir à la main</Button>
+              </Link>
+            ) : null}
+            <Button variant="primary" onClick={() => setSchoolDialog(true)}>
+              Connecter <ArrowRight className="size-4" />
             </Button>
-          </Link>
+          </div>
         </Card>
       ) : null}
 
@@ -209,6 +230,14 @@ export function DashboardView(props: Data & { subjects: Subject[]; name: string;
       </div>
 
       <SessionDialog session={openSession} onClose={() => setOpenSession(null)} today={today} nowMinute={nowMinute} />
+      <EcoleDirecteDialog
+        open={schoolDialog}
+        onClose={() => {
+          setSchoolDialog(false);
+          if (props.openSchoolDialog) router.replace("/");
+        }}
+        hasManualClasses={props.manualClasses}
+      />
       <TaskDialog
         open={creatingTask || editingTask !== null}
         onClose={() => {

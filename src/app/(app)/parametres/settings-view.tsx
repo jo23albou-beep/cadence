@@ -27,6 +27,8 @@ import {
 import { loadDemoData, resetAllData, updatePreferences, updateProfile } from "@/server/actions/settings";
 import type { CalendarEvent, Preferences, Subject } from "@/server/db/schema";
 import { SubjectDialog } from "./subject-dialog";
+import { EcoleDirecteCard } from "@/components/school/ecoledirecte-card";
+import type { SchoolConnectionView } from "@/server/queries";
 
 type EditablePrefs = Omit<Preferences, "userId" | "timezone">;
 
@@ -38,12 +40,16 @@ export function SettingsView({
   subjects,
   activities,
   today,
+  connection,
+  hasManualClasses,
 }: {
   user: { name: string; level: string | null };
   prefs: Preferences;
   subjects: Subject[];
   activities: CalendarEvent[];
   today: DateStr;
+  connection: SchoolConnectionView | null;
+  hasManualClasses: boolean;
 }) {
   const { pending, execute } = useAction();
   const [name, setName] = useState(user.name);
@@ -270,26 +276,23 @@ export function SettingsView({
           </div>
         </Section>
 
-        <Section title="Connexion à l’ENT" description="Récupère automatiquement ton emploi du temps, tes devoirs et tes contrôles.">
-          <div className="grid gap-3 sm:grid-cols-2">
-            {[
-              { name: "Pronote", detail: "Identifiants, QR code ou ENT régional" },
-              { name: "École Directe", detail: "Identifiants et double authentification" },
-            ].map((p) => (
-              <div key={p.name} className="flex items-center gap-3 rounded-xl border border-border px-4 py-3">
-                <div className="grid size-9 place-items-center rounded-xl bg-surface-2 text-subtle">
-                  <Link2 className="size-4" />
-                </div>
-                <div className="min-w-0 flex-1">
-                  <p className="text-sm font-medium">{p.name}</p>
-                  <p className="truncate text-xs text-muted">{p.detail}</p>
-                </div>
-                <Badge>Bientôt</Badge>
+        <Section id="ent" title="Connexion à l’ENT" description="Récupère automatiquement ton emploi du temps, tes devoirs et tes contrôles.">
+          <div className="flex flex-col gap-3">
+            <EcoleDirecteCard connection={connection} hasManualClasses={hasManualClasses} />
+            <div className="flex items-center gap-3 rounded-xl border border-border px-4 py-3.5 opacity-70">
+              <div className="grid size-9 place-items-center rounded-xl bg-surface-2 text-subtle">
+                <Link2 className="size-4" />
               </div>
-            ))}
+              <div className="min-w-0 flex-1">
+                <p className="text-sm font-medium">Pronote</p>
+                <p className="truncate text-xs text-muted">Identifiants, QR code ou ENT régional</p>
+              </div>
+              <Badge>Bientôt</Badge>
+            </div>
           </div>
           <p className="mt-3 text-xs text-subtle">
-            Ces plateformes n’ont pas d’API officielle : la synchronisation arrivera dans une prochaine version. En attendant, tout se saisit à la main.
+            École Directe n’a pas d’API officielle : Cadence utilise la même connexion que le site. Si l’éditeur la modifie, la
+            synchronisation peut s’interrompre ; tes données saisies à la main restent toujours disponibles.
           </p>
         </Section>
 

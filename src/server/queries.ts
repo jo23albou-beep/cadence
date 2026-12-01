@@ -238,3 +238,27 @@ export async function getPlanningData(userId: string, prefs: Preferences, today:
     openTasks: allTasks.filter((t) => t.status === "todo"),
   };
 }
+
+// ---------------------------------------------------------------------------
+// Connexions ENT (jamais les identifiants : uniquement l'état affichable)
+
+export interface SchoolConnectionView {
+  status: "connected" | "error" | "disconnected";
+  accountLabel: string | null;
+  lastSyncAt: string | null;
+  lastError: string | null;
+}
+
+export async function getSchoolConnection(userId: string): Promise<SchoolConnectionView | null> {
+  const row = await db.query.schoolConnections.findFirst({
+    where: and(eq(schema.schoolConnections.userId, userId), eq(schema.schoolConnections.provider, "ecoledirecte")),
+  });
+  return row ? { status: row.status, accountLabel: row.accountLabel, lastSyncAt: row.lastSyncAt, lastError: row.lastError } : null;
+}
+
+export async function hasManualClasses(userId: string) {
+  const row = await db.query.events.findFirst({
+    where: and(eq(events.userId, userId), eq(events.kind, "class"), eq(events.source, "manual")),
+  });
+  return Boolean(row);
+}

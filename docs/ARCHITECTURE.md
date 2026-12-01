@@ -126,7 +126,25 @@ tierces. Tout passe par des API non documentées, que la communauté a rétro-in
    l'éditeur de l'appli ; il est prudent d'en informer l'utilisateur et de prévoir un
    repli manuel.
 
-### Architecture prévue (V2)
+### État : connecteur École Directe livré
+
+Implémenté dans `src/server/integrations/ecoledirecte/` et vérifié contre l'API réelle pour
+la partie publique du protocole (cookie `GTK`, codes d'erreur) :
+
+- `client.ts` : cookies + en-tête `X-Gtk`, jeton `X-Token` renouvelé à chaque réponse,
+  double authentification (`connexion/doubleauth.awp`, en-tête `2FA-Token`) dont les clés
+  `cn`/`cv` sont mémorisées pour ne plus reposer la question ;
+- `mapping.ts` : cours → événements datés, cahier de textes → tâches (HTML décodé, type de
+  travail et durée devinés, interrogations → contrôles), matières reconnues ou créées ;
+- `service.ts` : connexion en plusieurs étapes, import idempotent (`source` + `externalId`),
+  resynchronisation automatique, identifiants chiffrés (`crypto.ts`).
+
+Le parcours complet (connexion, question de sécurité, choix de l'élève, import, planning)
+est testé de bout en bout contre un faux serveur qui reproduit le protocole. La partie
+authentifiée de l'API n'a pas pu être vérifiée sans compte réel : si École Directe change un
+format, l'erreur s'affiche dans Paramètres sans rien casser.
+
+### Architecture (Pronote à venir)
 ```ts
 interface SchoolConnector {
   provider: "pronote" | "ecoledirecte";

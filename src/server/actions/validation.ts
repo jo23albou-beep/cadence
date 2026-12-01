@@ -106,5 +106,6 @@ export const onboardingSchema = z.object({
   subjects: z.array(subjectSchema).min(1, "Choisis au moins une matière"),
   preferences: preferencesSchema,
   demo: z.boolean(),
+  connectSchool: z.boolean().default(false),
 });
 export type OnboardingInput = z.input<typeof onboardingSchema>;

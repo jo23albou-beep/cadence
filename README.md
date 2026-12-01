@@ -6,18 +6,36 @@ généré automatiquement**, qui s'adapte à chaque changement.
 > Analyse du concept, architecture, connexion Pronote / École Directe, moteur de
 > planification et modèle de données : voir [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 
-## Démarrer sans rien installer (dans le navigateur)
+## ▶ Ouvrir Cadence en un clic
 
-1. Sur la page GitHub du dépôt, clique sur le bouton vert **Code**.
-2. Onglet **Codespaces** → **Create codespace on main**.
-3. Patiente 2 à 3 minutes : l'installation et le lancement sont automatiques, puis
-   Cadence s'ouvre dans un onglet d'aperçu. Pour l'avoir en plein écran : onglet
-   **Ports** en bas → ligne « Cadence » → icône 🌐.
+[![Ouvrir Cadence](https://github.com/codespaces/badge.svg)](https://codespaces.new/jo23albou-beep/cadence?quickstart=1)
 
-Le codespace s'arrête tout seul après 30 minutes d'inactivité. Pour l'arrêter tout de
-suite : https://github.com/codespaces → **⋯** à côté du codespace → **Stop codespace**.
-Pour le relancer, même page → clic sur son nom. GitHub offre environ 60 h d'utilisation
-gratuite par mois.
+**https://codespaces.new/jo23albou-beep/cadence?quickstart=1**
+
+Rien à installer : l'application tourne dans GitHub Codespaces et s'ouvre dans un nouvel
+onglet. La première fois, compte 2 à 3 minutes de préparation ; ensuite le même lien
+rouvre ton espace (avec tes données) en quelques secondes, à jour de la dernière version.
+
+- Si l'onglet ne s'ouvre pas tout seul : en bas, onglet **Ports** → ligne **Cadence** → 🌐.
+- L'espace s'arrête tout seul après 30 minutes d'inactivité (GitHub offre environ 60 h
+  gratuites par mois). Il est supprimé après 30 jours sans utilisation.
+- Pour le gérer : https://github.com/codespaces.
+
+## Connexion à École Directe
+
+Accueil → **Connecter** (ou Paramètres → Connexion à l'ENT). Identifiant et mot de passe
+École Directe, puis la question de sécurité si École Directe la pose (une seule fois).
+Cadence importe ensuite :
+
+- l'**emploi du temps** des 4 prochaines semaines (cours annulés exclus : du temps libre en plus) ;
+- les **devoirs** du cahier de textes, avec leurs consignes ; les interrogations deviennent
+  des **contrôles** avec révisions espacées ;
+- les **matières**, reconnues ou créées automatiquement.
+
+La synchronisation se refait toute seule à chaque ouverture (si la précédente date de plus de
+2 h) et le planning se recalcule. Durées et priorités réglées dans Cadence ne sont jamais
+écrasées. Les identifiants sont chiffrés (AES-256-GCM) ; la clé est dans `data/.secret`
+(ou la variable `CADENCE_SECRET`), jamais dans la base ni dans git.
 
 ## Démarrer sur son ordinateur
 
@@ -81,7 +99,7 @@ src/
 │  ├─ actions/           Server Actions (validation Zod → mutation → replanification)
 │  ├─ planner-service.ts Charge les données, appelle le moteur, persiste
 │  ├─ queries.ts         Lectures agrégées pour les pages
-│  ├─ integrations/      Contrat des futurs connecteurs Pronote / École Directe
+│  ├─ integrations/      École Directe (client, conversion, synchro) + chiffrement
 │  └─ user.ts            Utilisateur courant (seul point à changer pour l'auth)
 ├─ components/           UI (design system, calendrier, fenêtres d'édition)
 └─ app/                  Pages (accueil, emploi du temps, tâches, planning, paramètres, onboarding)
@@ -90,6 +108,6 @@ src/
 ## Prochaines étapes
 
 1. Comptes utilisateurs (Auth.js / Better Auth) via `getCurrentUser()`.
-2. Connecteurs Pronote et École Directe (contrat dans `src/server/integrations/types.ts`).
+2. Connecteur Pronote (École Directe : fait, voir `src/server/integrations/ecoledirecte/`).
 3. Couche LLM : objectifs en langage naturel, estimation des durées, commandes vocales/texte.
 4. PWA et notifications de début de session.

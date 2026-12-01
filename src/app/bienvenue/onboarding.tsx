@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, ArrowRight, Check, Plus, Sparkles, Star, Wand2 } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, GraduationCap, Plus, Sparkles, Star, Wand2 } from "lucide-react";
 import { useState } from "react";
 import { Logo } from "@/components/shell/nav";
 import { Button } from "@/components/ui/button";
@@ -54,7 +54,7 @@ export function Onboarding({ availability, weekAReference }: { availability: Int
   };
   const patch = (n: string, p: Partial<SubjectChoice>) => setSubjects(subjects.map((s) => (s.name === n ? { ...s, ...p } : s)));
 
-  const finish = (demo: boolean) => {
+  const finish = (demo: boolean, connectSchool = false) => {
     const style = SESSION_STYLES[sessionStyle];
     execute(() =>
       completeOnboarding({
@@ -62,6 +62,7 @@ export function Onboarding({ availability, weekAReference }: { availability: Int
         level,
         subjects,
         demo,
+        connectSchool,
         preferences: {
           availability,
           weekAReference,
@@ -237,13 +238,22 @@ export function Onboarding({ availability, weekAReference }: { availability: Int
         {step === 4 ? (
           <Step title={name ? `Tout est prêt, ${name} !` : "Tout est prêt !"} subtitle="Dernière question : comment veux-tu commencer ?">
             <div className="grid gap-3 sm:grid-cols-2">
+              <div className="sm:col-span-2">
+                <StartCard
+                  icon={<GraduationCap className="size-5" />}
+                  title="Avec École Directe"
+                  text="Tu connectes ton compte : ton emploi du temps, tes devoirs et tes contrôles sont importés, et ton planning se construit tout seul."
+                  onClick={() => finish(false, true)}
+                  disabled={pending}
+                  highlight
+                />
+              </div>
               <StartCard
                 icon={<Wand2 className="size-5" />}
                 title="Avec un exemple"
                 text="Un emploi du temps, des activités et quelques devoirs pour voir Cadence planifier. Tu pourras tout modifier."
                 onClick={() => finish(true)}
                 disabled={pending}
-                highlight
               />
               <StartCard
                 icon={<Sparkles className="size-5" />}
