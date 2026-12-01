@@ -14,8 +14,10 @@ généré automatiquement**, qui s'adapte à chaque changement.
    Cadence s'ouvre dans un onglet d'aperçu. Pour l'avoir en plein écran : onglet
    **Ports** en bas → ligne « Cadence » → icône 🌐.
 
-Pour arrêter : menu ☰ en haut à gauche → **Codespaces: Stop Current Codespace**
-(GitHub offre environ 60 h d'utilisation gratuite par mois).
+Le codespace s'arrête tout seul après 30 minutes d'inactivité. Pour l'arrêter tout de
+suite : https://github.com/codespaces → **⋯** à côté du codespace → **Stop codespace**.
+Pour le relancer, même page → clic sur son nom. GitHub offre environ 60 h d'utilisation
+gratuite par mois.
 
 ## Démarrer sur son ordinateur
 
