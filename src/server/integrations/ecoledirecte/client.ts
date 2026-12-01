@@ -118,11 +118,11 @@ export class EcoleDirecteClient {
   ): Promise<EdResponse<T>> {
     const url = `${BASE}${path}${path.includes("?") ? "&" : "?"}v=${API_VERSION}`;
     const headers: Record<string, string> = { "User-Agent": USER_AGENT, Accept: "application/json, text/plain, */*" };
+    // Tous les cookies reçus : GTK, et un second cookie (nom aléatoire, même valeur) que le
+    // serveur vérifie aussi. Sans lui, il répond « identifiant invalide » (505).
     const gtk = this.cookies.get("GTK");
-    if (gtk) {
-      headers["X-GTK"] = gtk;
-      headers.Cookie = `GTK=${gtk}`;
-    }
+    if (gtk) headers["X-GTK"] = gtk;
+    if (this.cookies.size) headers.Cookie = [...this.cookies].map(([k, v]) => `${k}=${v}`).join("; ");
     if (this.token) headers["X-Token"] = this.token;
     if (this.twoFaToken) headers["2FA-Token"] = this.twoFaToken;
     if (method === "POST") headers["Content-Type"] = "application/x-www-form-urlencoded";
@@ -200,6 +200,8 @@ export class EcoleDirecteClient {
     // (& % + # accents…) : en cas de refus, on essaie l'autre forme avant de conclure.
     if (res.code === 505 && /[^A-Za-z0-9]/.test(motdepasse)) {
       console.info("[ecoledirecte] connexion : code 505, nouvel essai avec l'autre encodage");
+      this.cookies.clear(); // le jeton GTK peut être à usage unique
+      await this.ensureGtk();
       res = await this.call<{ accounts?: EdAccount[] }>("/login.awp", body(motdepasse));
     }
     if (res.code === 505) {
