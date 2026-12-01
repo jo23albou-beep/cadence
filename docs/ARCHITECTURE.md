@@ -131,9 +131,12 @@ tierces. Tout passe par des API non documentées, que la communauté a rétro-in
 Implémenté dans `src/server/integrations/ecoledirecte/` et vérifié contre l'API réelle pour
 la partie publique du protocole (cookie `GTK`, codes d'erreur) :
 
-- `client.ts` : cookies + en-tête `X-Gtk`, jeton `X-Token` renouvelé à chaque réponse,
-  double authentification (`connexion/doubleauth.awp`, en-tête `2FA-Token`) dont les clés
-  `cn`/`cv` sont mémorisées pour ne plus reposer la question ;
+- `client.ts` : protocole de l'application mobile officielle (version 8.x, recoupé avec les
+  clients open source maintenus) : cookie + en-tête `X-GTK`, jeton `X-Token` renouvelé à
+  chaque réponse, double authentification (`connexion/doubleauth.awp`, en-tête `2FA-Token`)
+  dont les clés `cn`/`cv` sont rejouées au login, et option « se souvenir de moi » : le jeton
+  durable obtenu (`accesstoken`, `isReLogin`) sert aux resynchronisations, sans mot de passe
+  ni question ;
 - `mapping.ts` : cours → événements datés, cahier de textes → tâches (HTML décodé, type de
   travail et durée devinés, interrogations → contrôles), matières reconnues ou créées ;
 - `service.ts` : connexion en plusieurs étapes, import idempotent (`source` + `externalId`),

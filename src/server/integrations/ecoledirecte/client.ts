@@ -12,11 +12,12 @@
  */
 
 /** Surchargeable pour les tests de bout en bout (faux serveur École Directe). */
+import { randomUUID } from "node:crypto";
+
 const BASE = process.env.ECOLEDIRECTE_API_URL ?? "https://api.ecoledirecte.com/v3";
-/** Version du client web officiel transmise en paramètre ; l'API accepte les versions récentes. */
-const API_VERSION = "4.75.0";
-const USER_AGENT =
-  "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36";
+/** Version de l'application officielle (protocole recoupé avec les clients open source maintenus). */
+const API_VERSION = "8.1.0";
+const USER_AGENT = `Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 EDMOBILE v${API_VERSION}`;
 const TIMEOUT_MS = 20_000;
 
 export class EcoleDirecteError extends Error {
@@ -41,8 +42,16 @@ export interface EdStudent {
   school: string | null;
 }
 
+/** Session durable (« se souvenir de moi ») : reconnexion sans mot de passe ni question. */
+export interface EdRememberedSession {
+  identifiant: string;
+  uuid: string;
+  accessToken: string;
+  typeCompte: string;
+}
+
 export type EdLoginResult =
-  | { status: "ok"; students: EdStudent[] }
+  | { status: "ok"; students: EdStudent[]; session: EdRememberedSession | null }
   | { status: "2fa" };
 
 interface EdResponse<T = unknown> {
@@ -99,15 +108,12 @@ export class EcoleDirecteClient {
   /** Échange HTTP avec gestion des cookies et du jeton. */
   private async call<T>(path: string, body: unknown = {}, method: "GET" | "POST" = "POST"): Promise<EdResponse<T>> {
     const url = `${BASE}${path}${path.includes("?") ? "&" : "?"}v=${API_VERSION}`;
-    const headers: Record<string, string> = {
-      "User-Agent": USER_AGENT,
-      Accept: "application/json, text/plain, */*",
-      Origin: "https://www.ecoledirecte.com",
-      Referer: "https://www.ecoledirecte.com/",
-    };
-    if (this.cookies.size) headers.Cookie = [...this.cookies].map(([k, v]) => `${k}=${v}`).join("; ");
+    const headers: Record<string, string> = { "User-Agent": USER_AGENT, Accept: "application/json, text/plain, */*" };
     const gtk = this.cookies.get("GTK");
-    if (gtk) headers["X-Gtk"] = gtk;
+    if (gtk) {
+      headers["X-GTK"] = gtk;
+      headers.Cookie = `GTK=${gtk}`;
+    }
     if (this.token) headers["X-Token"] = this.token;
     if (this.twoFaToken) headers["2FA-Token"] = this.twoFaToken;
     if (method === "POST") headers["Content-Type"] = "application/x-www-form-urlencoded";
@@ -156,35 +162,77 @@ export class EcoleDirecteClient {
     throw new EcoleDirecteError(`${context} : erreur École Directe (code ${res.code}${res.message ? ` : ${res.message}` : ""}).`, res.code);
   }
 
-  async login(identifiant: string, motdepasse: string, fa?: EdFa | null): Promise<EdLoginResult> {
+  private async ensureGtk() {
     if (!this.cookies.has("GTK")) await this.call("/login.awp?gtk=1", undefined, "GET");
+  }
 
+  /**
+   * Connexion par identifiants. Après la question de sécurité, les clés `cn`/`cv` sont
+   * rejouées ici : École Directe reconnaît alors l'appareil.
+   */
+  async login(identifiant: string, motdepasse: string, fa?: EdFa | null, uuid: string = randomUUID()): Promise<EdLoginResult> {
+    await this.ensureGtk();
     const res = await this.call<{ accounts?: EdAccount[] }>("/login.awp", {
+      isReLogin: false,
       identifiant,
       motdepasse,
-      isRelogin: false,
-      uuid: "",
-      ...(fa ? { fa: [fa] } : {}),
+      sesouvenirdemoi: true,
+      uuid,
+      ...(fa ? { cn: fa.cn, cv: fa.cv, fa: [fa] } : { fa: [] }),
     });
+    return this.handleLogin(res, identifiant, uuid);
+  }
 
+  /** Reconnexion avec le jeton « se souvenir de moi », sans mot de passe ni question. */
+  async relogin(session: EdRememberedSession, fa?: EdFa | null): Promise<EdLoginResult> {
+    await this.ensureGtk();
+    const res = await this.call<{ accounts?: EdAccount[] }>("/login.awp", {
+      identifiant: session.identifiant,
+      isReLogin: true,
+      motdepasse: "???",
+      accesstoken: session.accessToken,
+      typeCompte: session.typeCompte,
+      uuid: session.uuid,
+      fa: fa ? [fa] : [],
+    });
+    return this.handleLogin(res, session.identifiant, session.uuid);
+  }
+
+  private handleLogin(res: EdResponse<{ accounts?: EdAccount[] }>, identifiant: string, uuid: string): EdLoginResult {
     console.info(`[ecoledirecte] connexion : code ${res.code}${res.message ? ` (${res.message})` : ""}`);
     if (res.code === 250) return { status: "2fa" };
     if (res.code === 505) {
       throw new EcoleDirecteError(
-        "École Directe refuse cet identifiant ou ce mot de passe (code 505). Vérifie-les sur ecoledirecte.com. " +
-          "Si tu te connectes d'habitude avec EduConnect ou l'ENT de ta région, ces identifiants-là ne marchent pas ici : " +
-          "il faut un identifiant École Directe propre (voir l'aide).",
+        "École Directe refuse cet identifiant ou ce mot de passe (code 505). Vérifie-les sur ecoledirecte.com.",
         505,
       );
     }
-    if (res.code === 516) throw new EcoleDirecteError("Ton établissement a désactivé l'accès à École Directe.", 516);
-    if (res.code === 517) throw new EcoleDirecteError("École Directe a refusé la connexion (version). Réessaie plus tard.", 517);
+    if (res.code === 202) {
+      throw new EcoleDirecteError(
+        "École Directe demande de personnaliser ton identifiant et ton mot de passe. Connecte-toi une fois sur ecoledirecte.com, puis réessaie.",
+        202,
+      );
+    }
+    if (res.code === 240) {
+      throw new EcoleDirecteError(
+        "Tu dois accepter la charte d'utilisation d'École Directe. Connecte-toi une fois sur ecoledirecte.com, puis réessaie.",
+        240,
+      );
+    }
+    if (res.code === 516) throw new EcoleDirecteError("Ton établissement a désactivé l'accès à École Directe (code 516).", 516);
     if (res.code !== 200) {
       throw new EcoleDirecteError(`Connexion refusée par École Directe (code ${res.code}${res.message ? ` : ${res.message}` : ""}).`, res.code);
     }
 
-    this.twoFaToken = "";
-    return { status: "ok", students: studentsFrom(res.data?.accounts ?? []) };
+    const accounts = res.data?.accounts ?? [];
+    const main = accounts.find((a) => a.main) ?? accounts[0];
+    return {
+      status: "ok",
+      students: studentsFrom(accounts),
+      session: main?.accessToken
+        ? { identifiant: main.identifiant ?? identifiant, uuid, accessToken: main.accessToken, typeCompte: main.typeCompte }
+        : null,
+    };
   }
 
   /** Question de sécurité de la double authentification (déjà décodée). */
@@ -245,6 +293,9 @@ export class EcoleDirecteClient {
 interface EdAccount {
   id: number;
   typeCompte: string;
+  identifiant?: string;
+  accessToken?: string;
+  main?: boolean;
   prenom?: string;
   nom?: string;
   nomEtablissement?: string;
