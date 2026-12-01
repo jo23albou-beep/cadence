@@ -6,7 +6,18 @@ généré automatiquement**, qui s'adapte à chaque changement.
 > Analyse du concept, architecture, connexion Pronote / École Directe, moteur de
 > planification et modèle de données : voir [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 
-## Démarrer
+## Démarrer sans rien installer (dans le navigateur)
+
+1. Sur la page GitHub du dépôt, clique sur le bouton vert **Code**.
+2. Onglet **Codespaces** → **Create codespace on main**.
+3. Patiente 2 à 3 minutes : l'installation et le lancement sont automatiques, puis
+   Cadence s'ouvre dans un onglet d'aperçu. Pour l'avoir en plein écran : onglet
+   **Ports** en bas → ligne « Cadence » → icône 🌐.
+
+Pour arrêter : menu ☰ en haut à gauche → **Codespaces: Stop Current Codespace**
+(GitHub offre environ 60 h d'utilisation gratuite par mois).
+
+## Démarrer sur son ordinateur
 
 Prérequis : Node.js 22+.
 
