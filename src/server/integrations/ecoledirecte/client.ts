@@ -202,6 +202,16 @@ export class EcoleDirecteClient {
       console.info("[ecoledirecte] connexion : code 505, nouvel essai avec l'autre encodage");
       res = await this.call<{ accounts?: EdAccount[] }>("/login.awp", body(motdepasse));
     }
+    if (res.code === 505) {
+      // Aide au diagnostic, montrée à l'élève lui-même : ce qui a vraiment été envoyé
+      // (identifiant en clair, mot de passe réduit à sa longueur).
+      throw new EcoleDirecteError(
+        `École Directe refuse ces identifiants (code 505). Identifiant envoyé : « ${identifiant} », ` +
+          `mot de passe de ${[...motdepasse].length} caractères. Si ce n'est pas ce que tu as tapé, ton navigateur a rempli ` +
+          "les champs à ta place : efface-les et retape-les. Sinon, vérifie-les en te connectant sur ecoledirecte.com.",
+        505,
+      );
+    }
     return this.handleLogin(res, identifiant, uuid);
   }
 

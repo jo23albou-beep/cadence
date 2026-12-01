@@ -112,22 +112,32 @@ export function EcoleDirecteDialog({
     >
       {step === null ? (
         <form id="ed-form" onSubmit={submitCredentials} className="flex flex-col gap-4">
-          <Field label="Identifiant">
+          <Field label="Identifiant École Directe" hint="Ton nom d’utilisateur École Directe, pas ton adresse e-mail.">
+            {/* Pas d'autocomplétion : sur *.github.dev, Chrome proposerait les identifiants GitHub. */}
             <Input
               value={identifiant}
               onChange={(e) => setIdentifiant(e.target.value)}
-              autoComplete="username"
+              name="cadence-ed-login"
+              autoComplete="off"
               autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
+              data-1p-ignore
+              data-lpignore="true"
+              placeholder="Ex. jdupont"
               autoFocus
             />
           </Field>
-          <Field label="Mot de passe">
+          <Field label="Mot de passe École Directe">
             <div className="relative">
               <Input
                 type={showPassword ? "text" : "password"}
                 value={motdepasse}
                 onChange={(e) => setMotdepasse(e.target.value)}
-                autoComplete="current-password"
+                name="cadence-ed-secret"
+                autoComplete="new-password"
+                data-1p-ignore
+                data-lpignore="true"
                 className="pr-10"
               />
               <button
