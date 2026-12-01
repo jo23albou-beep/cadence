@@ -106,7 +106,16 @@ export class EcoleDirecteClient {
   private twoFaToken = "";
 
   /** Échange HTTP avec gestion des cookies et du jeton. */
-  private async call<T>(path: string, body: unknown = {}, method: "GET" | "POST" = "POST"): Promise<EdResponse<T>> {
+  /**
+   * `rawBody` : corps `data=<json>` non encodé, comme le client web officiel (le mot de passe
+   * y est alors encodé à part). Sinon, tout le JSON est encodé.
+   */
+  private async call<T>(
+    path: string,
+    body: unknown = {},
+    method: "GET" | "POST" = "POST",
+    rawBody = false,
+  ): Promise<EdResponse<T>> {
     const url = `${BASE}${path}${path.includes("?") ? "&" : "?"}v=${API_VERSION}`;
     const headers: Record<string, string> = { "User-Agent": USER_AGENT, Accept: "application/json, text/plain, */*" };
     const gtk = this.cookies.get("GTK");
@@ -123,7 +132,10 @@ export class EcoleDirecteClient {
       res = await fetch(url, {
         method,
         headers,
-        body: method === "POST" ? `data=${encodeURIComponent(JSON.stringify(body))}` : undefined,
+        body:
+          method === "POST"
+            ? `data=${rawBody ? JSON.stringify(body) : encodeURIComponent(JSON.stringify(body))}`
+            : undefined,
         signal: AbortSignal.timeout(TIMEOUT_MS),
       });
     } catch (error) {
@@ -172,14 +184,24 @@ export class EcoleDirecteClient {
    */
   async login(identifiant: string, motdepasse: string, fa?: EdFa | null, uuid: string = randomUUID()): Promise<EdLoginResult> {
     await this.ensureGtk();
-    const res = await this.call<{ accounts?: EdAccount[] }>("/login.awp", {
+    const body = (password: string) => ({
       isReLogin: false,
       identifiant,
-      motdepasse,
+      motdepasse: password,
       sesouvenirdemoi: true,
       uuid,
       ...(fa ? { cn: fa.cn, cv: fa.cv, fa: [fa] } : { fa: [] }),
     });
+
+    // Encodage du client web officiel : mot de passe encodé dans un JSON non encodé.
+    let res = await this.call<{ accounts?: EdAccount[] }>("/login.awp", body(encodeURIComponent(motdepasse)), "POST", true);
+
+    // Les clients open source ne s'accordent pas sur l'encodage des caractères spéciaux
+    // (& % + # accents…) : en cas de refus, on essaie l'autre forme avant de conclure.
+    if (res.code === 505 && /[^A-Za-z0-9]/.test(motdepasse)) {
+      console.info("[ecoledirecte] connexion : code 505, nouvel essai avec l'autre encodage");
+      res = await this.call<{ accounts?: EdAccount[] }>("/login.awp", body(motdepasse));
+    }
     return this.handleLogin(res, identifiant, uuid);
   }
 
@@ -203,7 +225,8 @@ export class EcoleDirecteClient {
     if (res.code === 250) return { status: "2fa" };
     if (res.code === 505) {
       throw new EcoleDirecteError(
-        "École Directe refuse cet identifiant ou ce mot de passe (code 505). Vérifie-les sur ecoledirecte.com.",
+        "École Directe refuse cet identifiant ou ce mot de passe (code 505). Attention : l'identifiant n'est pas ton adresse e-mail. " +
+          "Vérifie-les en te connectant sur ecoledirecte.com (en cas de doute : « Identifiant ou mot de passe oublié ? »).",
         505,
       );
     }
