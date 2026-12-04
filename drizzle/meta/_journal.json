@@ -15,6 +15,13 @@
       "when": 1796142923026,
       "tag": "0001_ecoledirecte",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1796390067850,
+      "tag": "0002_login_attempts",
+      "breakpoints": true
     }
   ]
 }

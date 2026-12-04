@@ -181,6 +181,17 @@ export const schoolConnections = sqliteTable(
   (t) => [uniqueIndex("school_connections_provider_idx").on(t.userId, t.provider)],
 );
 
+/**
+ * Connexion à une plateforme en cours (entre l'identifiant et la question de sécurité).
+ * Stockée en base, chiffrée : en ligne, chaque étape peut être servie par une instance différente.
+ */
+export const schoolLoginAttempts = sqliteTable("school_login_attempts", {
+  id: id(),
+  userId: userId(),
+  payload: text("payload").notNull(),
+  expiresAt: text("expires_at").notNull(),
+});
+
 export type User = typeof users.$inferSelect;
 export type Preferences = typeof preferences.$inferSelect;
 export type Subject = typeof subjects.$inferSelect;

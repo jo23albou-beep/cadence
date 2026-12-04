@@ -99,11 +99,29 @@ export interface EdHomeworkDay {
 
 // ---------------------------------------------------------------------------
 
+/** État d'une connexion en cours, pour la reprendre à l'étape suivante (autre requête). */
+export interface EdClientState {
+  gtk: string;
+  cookie: string;
+  token: string;
+  twoFaToken: string;
+}
+
 export class EcoleDirecteClient {
   private gtk = "";
   private cookie = "";
   private token = "";
   private twoFaToken = "";
+
+  snapshot(): EdClientState {
+    return { gtk: this.gtk, cookie: this.cookie, token: this.token, twoFaToken: this.twoFaToken };
+  }
+
+  static restore(state: EdClientState): EcoleDirecteClient {
+    const client = new EcoleDirecteClient();
+    Object.assign(client, state);
+    return client;
+  }
 
   private async send(path: string, init: { method: "GET" | "POST"; headers: Record<string, string>; body?: string }) {
     const url = `${BASE}${path}${path.includes("?") ? "&" : "?"}v=${API_VERSION}`;

@@ -3,7 +3,7 @@ import { cache } from "react";
 import { eq } from "drizzle-orm";
 import { defaultAvailability } from "@/lib/constants";
 import { nowIn, startOfWeek } from "@/lib/time";
-import { db, schema } from "./db";
+import { db, ensureSchema, schema } from "./db";
 
 const DEFAULT_TIMEZONE = "Europe/Paris";
 
@@ -15,6 +15,7 @@ const DEFAULT_TIMEZONE = "Europe/Paris";
  * elle lira l'identifiant depuis la session au lieu de prendre le premier profil.
  */
 export const getCurrentUser = cache(async () => {
+  await ensureSchema();
   const existing = await db.query.users.findFirst();
   if (existing) return existing;
 

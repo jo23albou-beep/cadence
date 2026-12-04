@@ -5,12 +5,19 @@ import path from "node:path";
 
 /**
  * Chiffrement AES-256-GCM des identifiants des plateformes scolaires.
- * La clé vient de CADENCE_SECRET, ou d'un fichier généré une fois (data/.secret),
- * jamais stocké dans la base ni dans git.
+ * La clé n'est jamais dans la base ni dans git. Elle vient, dans l'ordre :
+ *  - de CADENCE_SECRET ;
+ *  - en ligne (Vercel, sans disque permanent), du mot de passe du site APP_PASSWORD ;
+ *  - en local, d'un fichier généré une fois (data/.secret).
  */
 function key(): Buffer {
   const fromEnv = process.env.CADENCE_SECRET;
   if (fromEnv) return createHash("sha256").update(fromEnv).digest();
+  if (process.env.VERCEL) {
+    const password = process.env.APP_PASSWORD?.trim();
+    if (!password) throw new Error("Définis APP_PASSWORD (ou CADENCE_SECRET) dans les variables d'environnement Vercel.");
+    return createHash("sha256").update(`cadence-cle-v1:${password}`).digest();
+  }
   const file = path.join(process.cwd(), "data", ".secret");
   if (!existsSync(file)) {
     mkdirSync(path.dirname(file), { recursive: true });

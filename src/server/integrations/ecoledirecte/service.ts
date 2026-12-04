@@ -1,6 +1,5 @@
 import "server-only";
-import { randomUUID } from "node:crypto";
-import { and, eq, gte, inArray, lte } from "drizzle-orm";
+import { and, eq, gte, inArray, lt, lte } from "drizzle-orm";
 import { addDays, type DateStr, nowIn, startOfWeek } from "@/lib/time";
 import { db, schema } from "../../db";
 import { replan } from "../../planner-service";
@@ -8,13 +7,14 @@ import { decrypt, encrypt } from "../crypto";
 import {
   EcoleDirecteClient,
   EcoleDirecteError,
+  type EdClientState,
   type EdFa,
   type EdHomeworkDay,
   type EdStudent,
 } from "./client";
 import { colorFor, mapHomework, mapLessons, matchSubject } from "./mapping";
 
-const { schoolConnections, events, tasks, subjects, preferences } = schema;
+const { schoolConnections, schoolLoginAttempts, events, tasks, subjects, preferences } = schema;
 const PROVIDER = "ecoledirecte" as const;
 const SOURCE = "ecoledirecte" as const;
 
@@ -25,7 +25,7 @@ const MAX_HOMEWORK_DAYS = 25;
 
 interface StoredCredentials {
   identifiant: string;
-  /** Secours si le jeton durable expire (chiffré, comme le reste). */
+  /** Chiffré : sert à se reconnecter à chaque synchronisation (avec cn/cv, sans question). */
   motdepasse: string;
   fa: EdFa | null;
   studentId: number;
@@ -43,18 +43,38 @@ interface Pending {
   rawOptions: string[];
   fa: EdFa | null;
   students: EdStudent[];
-  expires: number;
 }
 
-const store = globalThis as unknown as { cadenceEdPending?: Map<string, Pending> };
-const pending: Map<string, Pending> = (store.cadenceEdPending ??= new Map());
+type PendingRecord = Omit<Pending, "client" | "userId"> & { client: EdClientState };
 
-function getPending(userId: string, id: string) {
-  for (const [key, p] of pending) if (p.expires < Date.now()) pending.delete(key);
-  const p = pending.get(id);
-  if (!p || p.userId !== userId) throw new EcoleDirecteError("La connexion a expiré. Recommence depuis le début.");
-  return p;
+const PENDING_TTL_MS = 10 * 60_000;
+
+/** Enregistre (chiffrée) la connexion en cours : l'étape suivante peut arriver sur une autre instance. */
+async function savePending(p: Pending, id?: string): Promise<string> {
+  const { client, userId, ...rest } = p;
+  const payload = encrypt({ ...rest, client: client.snapshot() } satisfies PendingRecord);
+  const expiresAt = new Date(Date.now() + PENDING_TTL_MS).toISOString();
+  if (id) {
+    await db.update(schoolLoginAttempts).set({ payload, expiresAt }).where(eq(schoolLoginAttempts.id, id));
+    return id;
+  }
+  await db.delete(schoolLoginAttempts).where(lt(schoolLoginAttempts.expiresAt, new Date().toISOString()));
+  const [row] = await db.insert(schoolLoginAttempts).values({ userId, payload, expiresAt }).returning({ id: schoolLoginAttempts.id });
+  return row.id;
 }
+
+async function loadPending(userId: string, id: string): Promise<Pending> {
+  const row = await db.query.schoolLoginAttempts.findFirst({
+    where: and(eq(schoolLoginAttempts.id, id), eq(schoolLoginAttempts.userId, userId)),
+  });
+  if (!row || row.expiresAt < new Date().toISOString()) {
+    throw new EcoleDirecteError("La connexion a expiré. Recommence depuis le début.");
+  }
+  const record = decrypt<PendingRecord>(row.payload);
+  return { ...record, userId, client: EcoleDirecteClient.restore(record.client) };
+}
+
+const deletePending = (id: string) => db.delete(schoolLoginAttempts).where(eq(schoolLoginAttempts.id, id));
 
 export interface ImportSummary {
   lessons: number;
@@ -78,30 +98,19 @@ export async function startConnect(
 ): Promise<ConnectStep> {
   const client = new EcoleDirecteClient();
   const result = await client.login(identifiant, motdepasse);
-  const p: Pending = {
-    userId,
-    client,
-    identifiant,
-    motdepasse,
-    replaceManual,
-    rawOptions: [],
-    fa: null,
-    students: [],
-    expires: Date.now() + 10 * 60_000,
-  };
-  const pendingId = randomUUID();
-  pending.set(pendingId, p);
+  const p: Pending = { userId, client, identifiant, motdepasse, replaceManual, rawOptions: [], fa: null, students: [] };
 
   if (result.status === "2fa") {
     const q = await client.getSecurityQuestion();
     p.rawOptions = q.raw;
+    const pendingId = await savePending(p);
     return { step: "question", pendingId, question: q.question, options: q.options };
   }
-  return afterLogin(pendingId, p, result.students);
+  return afterLogin(null, p, result.students);
 }
 
 export async function answerQuestion(userId: string, pendingId: string, optionIndex: number): Promise<ConnectStep> {
-  const p = getPending(userId, pendingId);
+  const p = await loadPending(userId, pendingId);
   const raw = p.rawOptions[optionIndex];
   if (raw === undefined) throw new EcoleDirecteError("Choisis une réponse.");
   p.fa = await p.client.answerSecurityQuestion(raw);
@@ -112,22 +121,23 @@ export async function answerQuestion(userId: string, pendingId: string, optionIn
 }
 
 export async function chooseStudent(userId: string, pendingId: string, studentId: number): Promise<ConnectStep> {
-  const p = getPending(userId, pendingId);
+  const p = await loadPending(userId, pendingId);
   const student = p.students.find((s) => s.id === studentId);
   if (!student) throw new EcoleDirecteError("Élève introuvable.");
   return finish(pendingId, p, student);
 }
 
-async function afterLogin(pendingId: string, p: Pending, students: EdStudent[]): Promise<ConnectStep> {
+async function afterLogin(pendingId: string | null, p: Pending, students: EdStudent[]): Promise<ConnectStep> {
   if (students.length === 0) throw new EcoleDirecteError("Aucun compte élève n'est associé à ces identifiants.");
   if (students.length > 1) {
     p.students = students;
-    return { step: "student", pendingId, students: students.map((s) => ({ id: s.id, label: studentLabel(s) })) };
+    const id = await savePending(p, pendingId ?? undefined);
+    return { step: "student", pendingId: id, students: students.map((s) => ({ id: s.id, label: studentLabel(s) })) };
   }
   return finish(pendingId, p, students[0]);
 }
 
-async function finish(pendingId: string, p: Pending, student: EdStudent): Promise<ConnectStep> {
+async function finish(pendingId: string | null, p: Pending, student: EdStudent): Promise<ConnectStep> {
   const credentials: StoredCredentials = {
     identifiant: p.identifiant,
     motdepasse: p.motdepasse,
@@ -148,7 +158,7 @@ async function finish(pendingId: string, p: Pending, student: EdStudent): Promis
   }
 
   const summary = await importData(p.userId, p.client, student.id);
-  pending.delete(pendingId);
+  if (pendingId) await deletePending(pendingId);
   return { step: "done", label, summary };
 }
 
@@ -220,6 +230,7 @@ async function importData(userId: string, client: EcoleDirecteClient, studentId:
     .filter((d) => d >= today)
     .sort()
     .slice(0, MAX_HOMEWORK_DAYS);
+  // Une journée à la fois : le jeton peut changer à chaque réponse.
   const details: Record<DateStr, EdHomeworkDay | undefined> = {};
   for (const date of dates) {
     try {

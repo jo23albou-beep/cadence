@@ -9,6 +9,11 @@ const nextConfig: NextConfig = {
   experimental: {
     serverActions: { allowedOrigins: ["localhost:3000", ...CODESPACES] },
   },
+  // Les migrations sont appliquées au démarrage : leurs fichiers doivent être déployés.
+  outputFileTracingIncludes: {
+    "/": ["./drizzle/**/*"],
+    "/**": ["./drizzle/**/*"],
+  },
 };
 
 export default nextConfig;
