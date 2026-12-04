@@ -1,6 +1,6 @@
 "use client";
 
-import { Dumbbell, Link2, Plus, RotateCcw, Star, Trash2, Wand2, X } from "lucide-react";
+import { Dumbbell, Link2, LogOut, Plus, RotateCcw, Star, Trash2, Wand2, X } from "lucide-react";
 import { type ReactNode, useMemo, useState } from "react";
 import { EventDialog } from "@/components/calendar/event-dialog";
 import { PageHeader } from "@/components/shell/page-header";
@@ -24,6 +24,7 @@ import {
   WEEKDAY_SHORT,
   weekParity,
 } from "@/lib/time";
+import { logout } from "@/app/connexion/actions";
 import { loadDemoData, resetAllData, updatePreferences, updateProfile } from "@/server/actions/settings";
 import type { CalendarEvent, Preferences, Subject } from "@/server/db/schema";
 import { SubjectDialog } from "./subject-dialog";
@@ -296,6 +297,14 @@ export function SettingsView({
           </p>
         </Section>
 
+        <Section title="Compte">
+          <form action={logout}>
+            <Button type="submit">
+              <LogOut className="size-4" /> Se déconnecter
+            </Button>
+          </form>
+        </Section>
+
         <Section title="Données">
           <div className="flex flex-wrap gap-2">
             <Button onClick={() => execute(() => loadDemoData(), { success: "Exemple chargé : emploi du temps, activités et devoirs" })} loading={pending}>
@@ -304,7 +313,7 @@ export function SettingsView({
             <Button
               variant="danger"
               onClick={() => {
-                if (confirm("Effacer toutes tes données (emploi du temps, tâches, réglages) ? C’est définitif.")) execute(() => resetAllData());
+                if (confirm("Effacer ton profil et toutes tes données (emploi du temps, tâches, réglages) ? C’est définitif.")) execute(() => resetAllData());
               }}
             >
               <Trash2 className="size-4" /> Tout effacer

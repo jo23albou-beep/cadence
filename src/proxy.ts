@@ -1,23 +1,21 @@
 import { type NextRequest, NextResponse } from "next/server";
-import { SITE_COOKIE, SITE_LOGIN_PATH, sameString, sitePassword, siteToken } from "@/lib/site-auth";
+import { LOGIN_PATH, SESSION_COOKIE } from "@/lib/site-auth";
 
-/** Si APP_PASSWORD est défini, tout le site demande le mot de passe. */
+/**
+ * Sans cookie de session : direction la page de connexion (École Directe).
+ * Ici, seulement la présence du cookie ; sa validité est contrôlée côté serveur (requireUser),
+ * qui renvoie aussi vers la connexion si la session est inconnue ou expirée.
+ */
 export async function proxy(request: NextRequest) {
-  const password = sitePassword();
-  if (!password) return NextResponse.next();
-
-  const cookie = request.cookies.get(SITE_COOKIE)?.value ?? "";
-  if (cookie && sameString(cookie, await siteToken(password))) return NextResponse.next();
+  if (request.cookies.get(SESSION_COOKIE)?.value) return NextResponse.next();
 
   const url = request.nextUrl.clone();
-  url.pathname = SITE_LOGIN_PATH;
+  url.pathname = LOGIN_PATH;
   url.search = "";
-  const next = request.nextUrl.pathname + request.nextUrl.search;
-  if (next !== "/") url.searchParams.set("suite", next);
   return NextResponse.redirect(url);
 }
 
 export const config = {
-  // Tout sauf la page de connexion et les fichiers statiques.
-  matcher: ["/((?!acces|api/sante|_next/static|_next/image|favicon.ico|robots.txt).*)"],
+  // Tout sauf la page de connexion, le diagnostic public et les fichiers statiques.
+  matcher: ["/((?!connexion|api/sante|_next/static|_next/image|favicon.ico|robots.txt).*)"],
 };

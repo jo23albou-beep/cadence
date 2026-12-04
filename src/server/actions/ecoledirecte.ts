@@ -1,5 +1,6 @@
 "use server";
 
+import { unstable_rethrow } from "next/navigation";
 import { z } from "zod";
 import { EcoleDirecteError } from "../integrations/ecoledirecte/client";
 import {
@@ -19,6 +20,7 @@ async function edRun<T>(fn: (userId: string) => Promise<T>) {
     try {
       return await fn(user.id);
     } catch (error) {
+      unstable_rethrow(error);
       if (error instanceof EcoleDirecteError) throw new UserError(error.message);
       throw error;
     }

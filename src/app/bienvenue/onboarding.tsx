@@ -28,10 +28,21 @@ const SESSION_STYLES = {
   60: { label: "Longues", detail: "1 h, pause 15 min", break: 15, min: 25 },
 } as const;
 
-export function Onboarding({ availability, weekAReference }: { availability: Interval[][]; weekAReference: DateStr }) {
+export function Onboarding({
+  availability,
+  weekAReference,
+  defaultName = "",
+  schoolConnected = false,
+}: {
+  availability: Interval[][];
+  weekAReference: DateStr;
+  defaultName?: string;
+  /** Connecté avec École Directe : la dernière étape lance l'import au lieu de proposer de connecter. */
+  schoolConnected?: boolean;
+}) {
   const { pending, execute } = useAction();
   const [step, setStep] = useState(0);
-  const [name, setName] = useState("");
+  const [name, setName] = useState(defaultName);
   const [level, setLevel] = useState<string | null>(null);
   const [subjects, setSubjects] = useState<SubjectChoice[]>(
     SUGGESTED_SUBJECTS.slice(0, 7).map((s) => ({ ...s, weight: 1, weeklyGoalMinutes: 0 })),
@@ -241,9 +252,13 @@ export function Onboarding({ availability, weekAReference }: { availability: Int
               <div className="sm:col-span-2">
                 <StartCard
                   icon={<GraduationCap className="size-5" />}
-                  title="Avec École Directe"
-                  text="Tu connectes ton compte : ton emploi du temps, tes devoirs et tes contrôles sont importés, et ton planning se construit tout seul."
-                  onClick={() => finish(false, true)}
+                  title={schoolConnected ? "Importer depuis École Directe" : "Avec École Directe"}
+                  text={
+                    schoolConnected
+                      ? "Ton emploi du temps, tes devoirs et tes contrôles arrivent de ton compte, et ton planning se construit tout seul."
+                      : "Tu connectes ton compte : ton emploi du temps, tes devoirs et tes contrôles sont importés, et ton planning se construit tout seul."
+                  }
+                  onClick={() => finish(false, !schoolConnected)}
                   disabled={pending}
                   highlight
                 />

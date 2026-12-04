@@ -4,6 +4,8 @@ import { and, eq } from "drizzle-orm";
 import { redirect } from "next/navigation";
 import { db, schema } from "../db";
 import { seedDemo } from "../demo";
+import { destroySession } from "../auth";
+import { getConnection, syncEcoleDirecte } from "../integrations/ecoledirecte/service";
 import { replan } from "../planner-service";
 import { run, UserError } from "./run";
 import {
@@ -89,6 +91,17 @@ export async function completeOnboarding(input: OnboardingInput) {
       await tx.insert(subjects).values(data.subjects.map((s) => ({ ...s, userId: user.id })));
     });
     if (data.demo) await seedDemo(user.id, now.date);
+    // Connecté via École Directe : premier import maintenant que les matières sont choisies.
+    const connection = await getConnection(user.id);
+    if (connection?.encryptedToken) {
+      connectSchool = false;
+      try {
+        await syncEcoleDirecte(user.id);
+        return undefined; // la synchro replanifie déjà
+      } catch (error) {
+        console.info(`[onboarding] import École Directe : ${(error as Error).message}`);
+      }
+    }
     await replan(user.id);
     return undefined;
   });
@@ -106,12 +119,13 @@ export async function loadDemoData() {
   );
 }
 
-/** Efface toutes les données : un nouveau profil vierge est créé à la prochaine visite. */
+/** Efface le profil et toutes ses données ; la prochaine connexion repart d'un profil vierge. */
 export async function resetAllData() {
   const result = await run(async ({ user }) => {
     await db.delete(users).where(eq(users.id, user.id));
+    await destroySession();
     return undefined;
   });
-  if (result.ok) redirect("/bienvenue");
+  if (result.ok) redirect("/connexion");
   return result;
 }

@@ -31,19 +31,21 @@ if (!existsSync(FA_FILE)) fail(`${FA_FILE} introuvable : lance d'abord \`npm run
 async function main() {
   const { and, eq } = await import("drizzle-orm");
   const { db, schema } = await import("../src/server/db");
-  const { getCurrentUser } = await import("../src/server/user");
   const { encrypt } = await import("../src/server/integrations/crypto");
   const { EcoleDirecteClient } = await import("../src/server/integrations/ecoledirecte/client");
-  const { syncEcoleDirecte } = await import("../src/server/integrations/ecoledirecte/service");
+  const { edLoginKey, loginUser, syncEcoleDirecte } = await import("../src/server/integrations/ecoledirecte/service");
+  const { ensureSchema } = await import("../src/server/db");
 
   const fa = JSON.parse(readFileSync(FA_FILE, "utf8"));
-  const user = await getCurrentUser();
+  await ensureSchema();
 
   // Même étape que la fin de la connexion dans l'appli : identifiants chiffrés + élève.
   const login = await new EcoleDirecteClient().login(identifiant, motdepasse, fa);
   if (login.status === "2fa") fail("École Directe redemande la question de sécurité : relance `npm run ed:check`.");
   const student = login.students[0];
   if (!student) fail("Aucun élève sur ce compte.");
+  // Même profil que celui ouvert en se connectant avec ce compte sur le site.
+  const user = { id: await loginUser(edLoginKey(student.id), student) };
   const encryptedToken = encrypt({ identifiant, motdepasse, fa, studentId: student.id });
   const accountLabel = [`${student.firstName} ${student.lastName}`.trim(), student.className].filter(Boolean).join(" · ");
   await db

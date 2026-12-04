@@ -18,13 +18,32 @@ const userId = () =>
 /** Provenance d'une donnée : saisie manuelle ou synchronisation (V2). */
 export type Source = "manual" | "pronote" | "ecoledirecte";
 
-export const users = sqliteTable("users", {
-  id: id(),
-  name: text("name").notNull().default(""),
-  level: text("level"),
-  onboardedAt: text("onboarded_at"),
-  createdAt: createdAt(),
-});
+export const users = sqliteTable(
+  "users",
+  {
+    id: id(),
+    name: text("name").notNull().default(""),
+    level: text("level"),
+    onboardedAt: text("onboarded_at"),
+    /** Compte de connexion : « ecoledirecte:<id élève> ». Un élève = un profil. */
+    loginKey: text("login_key"),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex("users_login_key_idx").on(t.loginKey)],
+);
+
+/** Sessions de connexion : le cookie porte un jeton aléatoire, la base n'en garde que l'empreinte. */
+export const authSessions = sqliteTable(
+  "auth_sessions",
+  {
+    id: id(),
+    tokenHash: text("token_hash").notNull(),
+    userId: userId(),
+    createdAt: createdAt(),
+    expiresAt: text("expires_at").notNull(),
+  },
+  (t) => [uniqueIndex("auth_sessions_token_idx").on(t.tokenHash)],
+);
 
 export const preferences = sqliteTable("preferences", {
   userId: text("user_id")
@@ -188,6 +207,17 @@ export const schoolConnections = sqliteTable(
 export const schoolLoginAttempts = sqliteTable("school_login_attempts", {
   id: id(),
   userId: userId(),
+  payload: text("payload").notNull(),
+  expiresAt: text("expires_at").notNull(),
+});
+
+/**
+ * Remplace school_login_attempts (gardée vide) : `userId` est absent quand l'étape sert
+ * à se connecter à Cadence, avant de savoir de quel profil il s'agit.
+ */
+export const edLoginAttempts = sqliteTable("ed_login_attempts", {
+  id: id(),
+  userId: text("user_id").references(() => users.id, { onDelete: "cascade" }),
   payload: text("payload").notNull(),
   expiresAt: text("expires_at").notNull(),
 });

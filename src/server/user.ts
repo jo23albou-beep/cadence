@@ -1,32 +1,23 @@
 import "server-only";
+import { redirect } from "next/navigation";
 import { cache } from "react";
 import { eq } from "drizzle-orm";
-import { defaultAvailability } from "@/lib/constants";
-import { nowIn, startOfWeek } from "@/lib/time";
+import { LOGIN_PATH } from "@/lib/site-auth";
+import { nowIn } from "@/lib/time";
+import { sessionUserId } from "./auth";
 import { db, ensureSchema, schema } from "./db";
 
-const DEFAULT_TIMEZONE = "Europe/Paris";
+export { createUser } from "./create-user";
 
 /**
- * Utilisateur courant.
- *
- * MVP mono-utilisateur : un profil local unique, créé au premier lancement.
- * Pour brancher une authentification (Auth.js, Better Auth…), seule cette fonction change :
- * elle lira l'identifiant depuis la session au lieu de prendre le premier profil.
+ * Utilisateur connecté (session). Sans session valide : redirection vers la page de connexion.
+ * Chaque requête ne voit que les données de ce profil (toutes les requêtes filtrent par userId).
  */
 export const getCurrentUser = cache(async () => {
   await ensureSchema();
-  const existing = await db.query.users.findFirst();
-  if (existing) return existing;
-
-  const [user] = await db.insert(schema.users).values({ name: "" }).returning();
-  await db.insert(schema.preferences).values({
-    userId: user.id,
-    availability: defaultAvailability(),
-    restDays: [],
-    weekAReference: startOfWeek(nowIn(DEFAULT_TIMEZONE).date),
-    timezone: DEFAULT_TIMEZONE,
-  });
+  const userId = await sessionUserId();
+  const user = userId ? await db.query.users.findFirst({ where: eq(schema.users.id, userId) }) : undefined;
+  if (!user) redirect(LOGIN_PATH);
   return user;
 });
 

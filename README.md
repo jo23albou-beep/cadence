@@ -8,12 +8,13 @@ généré automatiquement**, qui s'adapte à chaque changement.
 
 ## ▶ Mettre Cadence en ligne (Vercel, gratuit)
 
-Une adresse fixe (`https://<ton-projet>.vercel.app`), sur ordinateur et téléphone, protégée
-par un mot de passe.
+Une adresse fixe (`https://<ton-projet>.vercel.app`), sur ordinateur et téléphone, à partager :
+**chaque élève se connecte avec son propre compte École Directe** et ne voit que ses données.
 
 1. **Compte** : https://vercel.com/signup → *Continue with GitHub*.
 2. **Projet** : https://vercel.com/new → importer le dépôt `cadence` → dans
-   *Environment Variables*, ajouter `APP_PASSWORD` = le mot de passe du site → **Deploy**.
+   *Environment Variables*, ajouter `APP_PASSWORD` = une longue phrase secrète (elle chiffre les identifiants
+   École Directe ; personne n'a à la taper) → **Deploy**.
 3. **Base de données** : dans le projet, onglet **Storage** → *Create Database* → **Turso**
    → créer (offre gratuite) → la connecter au projet.
    *Sinon* : créer une base sur https://turso.tech et ajouter à la main `DATABASE_URL`
@@ -25,8 +26,11 @@ créé automatiquement. Ensuite, chaque modification poussée sur GitHub est mis
 toute seule.
 
 > Les identifiants École Directe sont chiffrés avec une clé dérivée d'`APP_PASSWORD`
-> (ou de `CADENCE_SECRET` si défini) : changer ce mot de passe demande de reconnecter
+> (ou de `CADENCE_SECRET` si défini) : la changer oblige chaque élève à reconnecter
 > École Directe.
+>
+> Le fichier `vercel.json` place le serveur à Paris (`cdg1`) : depuis les États-Unis,
+> École Directe refuse les connexions (« mot de passe invalide », code 505).
 
 ## Ouvrir Cadence dans GitHub Codespaces
 
@@ -45,8 +49,9 @@ rouvre ton espace (avec tes données) en quelques secondes, à jour de la derni�
 
 ## Connexion à École Directe
 
-Accueil → **Connecter** (ou Paramètres → Connexion à l'ENT). Identifiant et mot de passe
-École Directe, puis la question de sécurité si École Directe la pose (une seule fois).
+Page **Connexion** : identifiant et mot de passe École Directe, puis la question de sécurité
+si École Directe la pose. Un compte élève = un profil Cadence (un compte parent choisit
+l'élève). Les sessions durent 180 jours ; Paramètres → Compte → **Se déconnecter**.
 Cadence importe ensuite :
 
 - l'**emploi du temps** des 4 prochaines semaines (cours annulés exclus : du temps libre en plus) ;

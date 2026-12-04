@@ -1,8 +1,9 @@
 import "server-only";
-import { and, eq, gte, inArray, lt, lte } from "drizzle-orm";
+import { and, eq, gte, inArray, isNull, lt, lte } from "drizzle-orm";
 import { addDays, type DateStr, nowIn, startOfWeek } from "@/lib/time";
 import { db, schema } from "../../db";
 import { replan } from "../../planner-service";
+import { createUser } from "../../create-user";
 import { decrypt, encrypt } from "../crypto";
 import {
   EcoleDirecteClient,
@@ -14,7 +15,7 @@ import {
 } from "./client";
 import { colorFor, mapHomework, mapLessons, matchSubject } from "./mapping";
 
-const { schoolConnections, schoolLoginAttempts, events, tasks, subjects, preferences } = schema;
+const { schoolConnections, edLoginAttempts, events, tasks, subjects, preferences, users } = schema;
 const PROVIDER = "ecoledirecte" as const;
 const SOURCE = "ecoledirecte" as const;
 
@@ -35,7 +36,8 @@ interface StoredCredentials {
 // Connexion en plusieurs étapes (identifiants → question de sécurité → choix de l'élève)
 
 interface Pending {
-  userId: string;
+  /** null : connexion à Cadence (le profil n'est connu qu'à la fin). */
+  userId: string | null;
   client: EcoleDirecteClient;
   identifiant: string;
   motdepasse: string;
@@ -55,17 +57,17 @@ async function savePending(p: Pending, id?: string): Promise<string> {
   const payload = encrypt({ ...rest, client: client.snapshot() } satisfies PendingRecord);
   const expiresAt = new Date(Date.now() + PENDING_TTL_MS).toISOString();
   if (id) {
-    await db.update(schoolLoginAttempts).set({ payload, expiresAt }).where(eq(schoolLoginAttempts.id, id));
+    await db.update(edLoginAttempts).set({ payload, expiresAt }).where(eq(edLoginAttempts.id, id));
     return id;
   }
-  await db.delete(schoolLoginAttempts).where(lt(schoolLoginAttempts.expiresAt, new Date().toISOString()));
-  const [row] = await db.insert(schoolLoginAttempts).values({ userId, payload, expiresAt }).returning({ id: schoolLoginAttempts.id });
+  await db.delete(edLoginAttempts).where(lt(edLoginAttempts.expiresAt, new Date().toISOString()));
+  const [row] = await db.insert(edLoginAttempts).values({ userId, payload, expiresAt }).returning({ id: edLoginAttempts.id });
   return row.id;
 }
 
-async function loadPending(userId: string, id: string): Promise<Pending> {
-  const row = await db.query.schoolLoginAttempts.findFirst({
-    where: and(eq(schoolLoginAttempts.id, id), eq(schoolLoginAttempts.userId, userId)),
+async function loadPending(userId: string | null, id: string): Promise<Pending> {
+  const row = await db.query.edLoginAttempts.findFirst({
+    where: and(eq(edLoginAttempts.id, id), userId ? eq(edLoginAttempts.userId, userId) : isNull(edLoginAttempts.userId)),
   });
   if (!row || row.expiresAt < new Date().toISOString()) {
     throw new EcoleDirecteError("La connexion a expiré. Recommence depuis le début.");
@@ -74,7 +76,7 @@ async function loadPending(userId: string, id: string): Promise<Pending> {
   return { ...record, userId, client: EcoleDirecteClient.restore(record.client) };
 }
 
-const deletePending = (id: string) => db.delete(schoolLoginAttempts).where(eq(schoolLoginAttempts.id, id));
+const deletePending = (id: string) => db.delete(edLoginAttempts).where(eq(edLoginAttempts.id, id));
 
 export interface ImportSummary {
   lessons: number;
@@ -85,13 +87,14 @@ export interface ImportSummary {
 export type ConnectStep =
   | { step: "question"; pendingId: string; question: string; options: string[] }
   | { step: "student"; pendingId: string; students: { id: number; label: string }[] }
-  | { step: "done"; label: string; summary: ImportSummary };
+  /** `summary` : null pour une connexion à Cadence (l'import se fait ensuite). */
+  | { step: "done"; label: string; summary: ImportSummary | null; userId: string };
 
 const studentLabel = (s: EdStudent) =>
   [`${s.firstName} ${s.lastName}`.trim(), s.className].filter(Boolean).join(" · ") || `Élève ${s.id}`;
 
 export async function startConnect(
-  userId: string,
+  userId: string | null,
   identifiant: string,
   motdepasse: string,
   replaceManual: boolean,
@@ -109,7 +112,7 @@ export async function startConnect(
   return afterLogin(null, p, result.students);
 }
 
-export async function answerQuestion(userId: string, pendingId: string, optionIndex: number): Promise<ConnectStep> {
+export async function answerQuestion(userId: string | null, pendingId: string, optionIndex: number): Promise<ConnectStep> {
   const p = await loadPending(userId, pendingId);
   const raw = p.rawOptions[optionIndex];
   if (raw === undefined) throw new EcoleDirecteError("Choisis une réponse.");
@@ -120,7 +123,7 @@ export async function answerQuestion(userId: string, pendingId: string, optionIn
   return afterLogin(pendingId, p, result.students);
 }
 
-export async function chooseStudent(userId: string, pendingId: string, studentId: number): Promise<ConnectStep> {
+export async function chooseStudent(userId: string | null, pendingId: string, studentId: number): Promise<ConnectStep> {
   const p = await loadPending(userId, pendingId);
   const student = p.students.find((s) => s.id === studentId);
   if (!student) throw new EcoleDirecteError("Élève introuvable.");
@@ -145,21 +148,61 @@ async function finish(pendingId: string | null, p: Pending, student: EdStudent):
     studentId: student.id,
   };
   const label = studentLabel(student);
+  const loginKey = edLoginKey(student.id);
+  const userId = p.userId ?? (await loginUser(loginKey, student));
+  if (p.userId) {
+    // Connexion depuis les réglages : le compte École Directe ne doit pas déjà avoir son propre profil.
+    const owner = await db.query.users.findFirst({ where: eq(users.loginKey, loginKey) });
+    if (owner && owner.id !== userId) {
+      throw new EcoleDirecteError("Ce compte École Directe a déjà son propre profil Cadence : déconnecte-toi et connecte-toi avec lui.");
+    }
+    if (!owner) await db.update(users).set({ loginKey }).where(and(eq(users.id, userId), isNull(users.loginKey)));
+  }
   await db
     .insert(schoolConnections)
-    .values({ userId: p.userId, provider: PROVIDER, status: "connected", encryptedToken: encrypt(credentials), accountLabel: label })
+    .values({ userId, provider: PROVIDER, status: "connected", encryptedToken: encrypt(credentials), accountLabel: label })
     .onConflictDoUpdate({
       target: [schoolConnections.userId, schoolConnections.provider],
       set: { status: "connected", encryptedToken: encrypt(credentials), accountLabel: label, lastError: null },
     });
 
   if (p.replaceManual) {
-    await db.delete(events).where(and(eq(events.userId, p.userId), eq(events.kind, "class"), eq(events.source, "manual")));
+    await db.delete(events).where(and(eq(events.userId, userId), eq(events.kind, "class"), eq(events.source, "manual")));
   }
 
-  const summary = await importData(p.userId, p.client, student.id);
+  // Connexion à Cadence : pas d'import ici (rapide) ; il suit l'accueil ou la synchro automatique.
+  const summary = p.userId ? await importData(userId, p.client, student.id) : null;
   if (pendingId) await deletePending(pendingId);
-  return { step: "done", label, summary };
+  return { step: "done", label, summary, userId };
+}
+
+export const edLoginKey = (studentId: number) => `${PROVIDER}:${studentId}`;
+
+/**
+ * Profil d'un élève qui se connecte : le sien, sinon un profil d'avant les comptes déjà relié
+ * à cet élève (repris), sinon un nouveau profil.
+ */
+export async function loginUser(loginKey: string, student: EdStudent): Promise<string> {
+  const existing = await db.query.users.findFirst({ where: eq(users.loginKey, loginKey) });
+  if (existing) return existing.id;
+
+  const legacy = await db
+    .select({ userId: users.id, token: schoolConnections.encryptedToken })
+    .from(users)
+    .innerJoin(schoolConnections, and(eq(schoolConnections.userId, users.id), eq(schoolConnections.provider, PROVIDER)))
+    .where(isNull(users.loginKey));
+  for (const row of legacy) {
+    try {
+      if (row.token && decrypt<StoredCredentials>(row.token).studentId === student.id) {
+        await db.update(users).set({ loginKey }).where(eq(users.id, row.userId));
+        return row.userId;
+      }
+    } catch {
+      // identifiants chiffrés avec une autre clé : ce profil n'est pas repris
+    }
+  }
+  const user = await createUser({ name: student.firstName, loginKey });
+  return user.id;
 }
 
 // ---------------------------------------------------------------------------
