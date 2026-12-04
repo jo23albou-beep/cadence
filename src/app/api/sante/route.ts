@@ -28,5 +28,7 @@ export async function GET() {
     schema,
     ...(detail ? { detail } : {}),
     enLigne: Boolean(process.env.VERCEL),
+    // École Directe refuse les serveurs hors de France : doit valoir « cdg1 » (Paris).
+    region: process.env.VERCEL_REGION ?? "locale",
   });
 }
