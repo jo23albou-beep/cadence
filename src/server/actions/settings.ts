@@ -2,7 +2,9 @@
 
 import { and, eq } from "drizzle-orm";
 import { redirect } from "next/navigation";
+import { nowIn, startOfWeek } from "@/lib/time";
 import { db, schema } from "../db";
+import { DEFAULT_TIMEZONE, defaultPreferences } from "../auth";
 import { seedDemo } from "../demo";
 import { replan } from "../planner-service";
 import { run, UserError } from "./run";
@@ -106,10 +108,23 @@ export async function loadDemoData() {
   );
 }
 
-/** Efface toutes les données : un nouveau profil vierge est créé à la prochaine visite. */
+/** Efface toutes les données du compte (le compte lui-même est conservé) et relance l'accueil. */
 export async function resetAllData() {
   const result = await run(async ({ user }) => {
-    await db.delete(users).where(eq(users.id, user.id));
+    await db.transaction(async (tx) => {
+      await tx.delete(schema.workSessions).where(eq(schema.workSessions.userId, user.id));
+      await tx.delete(schema.planRuns).where(eq(schema.planRuns.userId, user.id));
+      await tx.delete(schema.tasks).where(eq(schema.tasks.userId, user.id));
+      await tx.delete(schema.events).where(eq(schema.events.userId, user.id)); // exceptions : en cascade
+      await tx.delete(subjects).where(eq(subjects.userId, user.id));
+      await tx.delete(schema.schoolConnections).where(eq(schema.schoolConnections.userId, user.id));
+      await tx.delete(schema.schoolLoginAttempts).where(eq(schema.schoolLoginAttempts.userId, user.id));
+      await tx
+        .update(preferences)
+        .set({ ...defaultPreferences(), weekAReference: startOfWeek(nowIn(DEFAULT_TIMEZONE).date) })
+        .where(eq(preferences.userId, user.id));
+      await tx.update(users).set({ name: "", level: null, onboardedAt: null }).where(eq(users.id, user.id));
+    });
     return undefined;
   });
   if (result.ok) redirect("/bienvenue");

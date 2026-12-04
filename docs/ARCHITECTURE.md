@@ -84,9 +84,10 @@ Le planificateur combine ces trois sources pour produire le **temps de travail p
 - **Les données externes ont une provenance** (`source`, `externalId`) : la synchronisation
   Pronote / École Directe sera une mise à jour idempotente qui ne touche pas aux saisies
   manuelles.
-- **Toutes les tables sont rattachées à un `userId`.** Le MVP fonctionne en mono-utilisateur
-  (profil local) via une seule fonction `getCurrentUser()`. Brancher une authentification
-  ne demande de modifier que cette fonction.
+- **Toutes les tables sont rattachées à un `userId`.** Chaque élève a son compte
+  (identifiant + mot de passe haché avec scrypt, sessions en base, cookie httpOnly :
+  `src/server/auth.ts`). `getCurrentUser()` lit la session ; tout le reste filtre déjà par
+  `userId`. `APP_PASSWORD` sert de code d'invitation à l'inscription.
 
 ---
 

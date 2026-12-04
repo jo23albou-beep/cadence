@@ -2,6 +2,7 @@
 
 import { ArrowLeft, ArrowRight, Check, GraduationCap, Plus, Sparkles, Star, Wand2 } from "lucide-react";
 import { useState } from "react";
+import { signOut } from "@/app/connexion/actions";
 import { Logo } from "@/components/shell/nav";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/components/ui/cn";
@@ -83,7 +84,14 @@ export function Onboarding({ availability, weekAReference }: { availability: Int
 
   return (
     <div className="flex min-h-dvh flex-col items-center px-4 pt-8 pb-10 sm:pt-14">
-      <Logo />
+      <div className="flex w-full max-w-xl items-center justify-between">
+        <Logo />
+        <form action={signOut}>
+          <button type="submit" className="text-sm text-muted hover:text-text">
+            Se déconnecter
+          </button>
+        </form>
+      </div>
       <div className="mt-8 flex items-center gap-1.5" aria-label={`Étape ${step + 1} sur ${STEPS.length}`}>
         {STEPS.map((label, i) => (
           <div key={label} className={cn("h-1.5 rounded-full transition-all duration-300", i === step ? "w-8 bg-accent" : i < step ? "w-4 bg-accent/50" : "w-4 bg-surface-3")} />

@@ -18,13 +18,33 @@ const userId = () =>
 /** Provenance d'une donnée : saisie manuelle ou synchronisation (V2). */
 export type Source = "manual" | "pronote" | "ecoledirecte";
 
-export const users = sqliteTable("users", {
-  id: id(),
-  name: text("name").notNull().default(""),
-  level: text("level"),
-  onboardedAt: text("onboarded_at"),
-  createdAt: createdAt(),
-});
+export const users = sqliteTable(
+  "users",
+  {
+    id: id(),
+    /** Identifiant de connexion, en minuscules. Vide pour un profil créé avant les comptes. */
+    username: text("username"),
+    /** scrypt : « sel:hash » en hexadécimal. */
+    passwordHash: text("password_hash"),
+    name: text("name").notNull().default(""),
+    level: text("level"),
+    onboardedAt: text("onboarded_at"),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex("users_username_idx").on(t.username)],
+);
+
+/** Sessions de connexion. L'identifiant est le SHA-256 du jeton du cookie, jamais le jeton lui-même. */
+export const authSessions = sqliteTable(
+  "auth_sessions",
+  {
+    id: text("id").primaryKey(),
+    userId: userId(),
+    expiresAt: text("expires_at").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index("auth_sessions_user_idx").on(t.userId)],
+);
 
 export const preferences = sqliteTable("preferences", {
   userId: text("user_id")

@@ -1,5 +1,6 @@
 import "server-only";
 import { revalidatePath } from "next/cache";
+import { unstable_rethrow } from "next/navigation";
 import { ZodError } from "zod";
 import { afterChange } from "../planner-service";
 import { requireUser } from "../user";
@@ -23,6 +24,7 @@ export async function run<T>(
     revalidatePath("/", "layout");
     return { ok: true, data };
   } catch (error) {
+    unstable_rethrow(error); // redirection vers la connexion, etc.
     if (error instanceof ZodError) return { ok: false, error: error.issues[0]?.message ?? "Données invalides" };
     if (error instanceof UserError) return { ok: false, error: error.message };
     console.error(error);

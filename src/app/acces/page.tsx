@@ -1,9 +1,6 @@
-import type { Metadata } from "next";
-import { UnlockForm } from "./unlock-form";
+import { redirect } from "next/navigation";
 
-export const metadata: Metadata = { title: "Accès" };
-
-export default async function AccessPage({ searchParams }: { searchParams: Promise<{ suite?: string }> }) {
-  const { suite } = await searchParams;
-  return <UnlockForm suite={suite ?? "/"} />;
+/** Ancienne page du mot de passe commun : remplacée par les comptes. */
+export default function AccessPage() {
+  redirect("/connexion");
 }

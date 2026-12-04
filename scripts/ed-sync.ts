@@ -31,13 +31,15 @@ if (!existsSync(FA_FILE)) fail(`${FA_FILE} introuvable : lance d'abord \`npm run
 async function main() {
   const { and, eq } = await import("drizzle-orm");
   const { db, schema } = await import("../src/server/db");
-  const { getCurrentUser } = await import("../src/server/user");
   const { encrypt } = await import("../src/server/integrations/crypto");
   const { EcoleDirecteClient } = await import("../src/server/integrations/ecoledirecte/client");
   const { syncEcoleDirecte } = await import("../src/server/integrations/ecoledirecte/service");
 
   const fa = JSON.parse(readFileSync(FA_FILE, "utf8"));
-  const user = await getCurrentUser();
+  // Compte Cadence visé : CADENCE_COMPTE (identifiant) dans .env.ed.local, sinon le premier.
+  const account = process.env.CADENCE_COMPTE?.trim().toLowerCase();
+  const user = await db.query.users.findFirst(account ? { where: eq(schema.users.username, account) } : undefined);
+  if (!user) fail(account ? `Aucun compte Cadence « ${account} ».` : "Aucun compte Cadence : crée-en un dans l'appli.");
 
   // Même étape que la fin de la connexion dans l'appli : identifiants chiffrés + élève.
   const login = await new EcoleDirecteClient().login(identifiant, motdepasse, fa);

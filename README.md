@@ -8,12 +8,13 @@ généré automatiquement**, qui s'adapte à chaque changement.
 
 ## ▶ Mettre Cadence en ligne (Vercel, gratuit)
 
-Une adresse fixe (`https://<ton-projet>.vercel.app`), sur ordinateur et téléphone, protégée
-par un mot de passe.
+Une adresse fixe (`https://<ton-projet>.vercel.app`), sur ordinateur et téléphone. Chacun
+crée son propre compte (identifiant + mot de passe) et ne voit que ses données.
 
 1. **Compte** : https://vercel.com/signup → *Continue with GitHub*.
 2. **Projet** : https://vercel.com/new → importer le dépôt `cadence` → dans
-   *Environment Variables*, ajouter `APP_PASSWORD` = le mot de passe du site → **Deploy**.
+   *Environment Variables*, ajouter `APP_PASSWORD` = le **code d’invitation** (à donner à tes amis : il
+   est demandé pour créer un compte) → **Deploy**.
 3. **Base de données** : dans le projet, onglet **Storage** → *Create Database* → **Turso**
    → créer (offre gratuite) → la connecter au projet.
    *Sinon* : créer une base sur https://turso.tech et ajouter à la main `DATABASE_URL`
@@ -24,8 +25,12 @@ Tant qu'une étape manque, le site affiche ce qu'il reste à faire. Le schéma d
 créé automatiquement. Ensuite, chaque modification poussée sur GitHub est mise en ligne
 toute seule.
 
+> **Comptes.** Sur la page de connexion → *Créer mon compte*. Le profil d'avant les comptes
+> revient au premier compte dont l'identifiant est son prénom (ex. « joseph ») : crée le
+> tien en premier pour retrouver tes données.
+
 > Les identifiants École Directe sont chiffrés avec une clé dérivée d'`APP_PASSWORD`
-> (ou de `CADENCE_SECRET` si défini) : changer ce mot de passe demande de reconnecter
+> (ou de `CADENCE_SECRET` si défini) : changer ce code demande de reconnecter
 > École Directe.
 
 ## Ouvrir Cadence dans GitHub Codespaces

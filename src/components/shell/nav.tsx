@@ -1,6 +1,7 @@
 "use client";
 
-import { CalendarDays, CheckCircle2, Home, Settings2, Sparkles } from "lucide-react";
+import { CalendarDays, CheckCircle2, Home, LogOut, Settings2, Sparkles } from "lucide-react";
+import { signOut } from "@/app/connexion/actions";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "../ui/cn";
@@ -59,6 +60,11 @@ export function Sidebar({ name, level }: { name: string; level: string | null })
           <p className="truncate text-[13px] font-medium">{name || "Mon profil"}</p>
           {level ? <p className="truncate text-xs text-subtle">{level}</p> : null}
         </div>
+        <form action={signOut} className="ml-auto">
+          <button type="submit" title="Se déconnecter" aria-label="Se déconnecter" className="grid size-8 place-items-center rounded-lg text-subtle hover:bg-surface-2 hover:text-text">
+            <LogOut className="size-4" />
+          </button>
+        </form>
       </div>
     </aside>
   );

@@ -15,7 +15,7 @@ export default async function SettingsPage() {
   ]);
   return (
     <SettingsView
-      user={{ name: user.name, level: user.level }}
+      user={{ name: user.name, level: user.level, username: user.username ?? "" }}
       prefs={prefs}
       subjects={subjects}
       activities={events.filter((e) => e.kind !== "class")}

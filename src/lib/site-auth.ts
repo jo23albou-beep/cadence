@@ -1,20 +1,14 @@
 /**
- * Protection du site en ligne par un mot de passe (variable APP_PASSWORD).
- * Le cookie contient une signature HMAC du mot de passe, jamais le mot de passe lui-même.
- * Web Crypto uniquement : utilisable dans le proxy comme sur le serveur.
+ * Comptes : chaque élève a son identifiant et son mot de passe (voir server/auth.ts).
+ * APP_PASSWORD, s'il est défini, sert de code d'invitation pour créer un compte :
+ * seules les personnes qui le connaissent peuvent s'inscrire.
+ * Sans dépendance serveur : utilisable dans le proxy.
  */
-export const SITE_COOKIE = "cadence_acces";
-export const SITE_LOGIN_PATH = "/acces";
+export const SESSION_COOKIE = "cadence_session";
+export const LOGIN_PATH = "/connexion";
 
 export function sitePassword(): string | null {
   return process.env.APP_PASSWORD?.trim() || null;
-}
-
-export async function siteToken(password: string): Promise<string> {
-  const enc = new TextEncoder();
-  const key = await crypto.subtle.importKey("raw", enc.encode(password), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
-  const sig = await crypto.subtle.sign("HMAC", key, enc.encode("cadence-acces-v1"));
-  return Array.from(new Uint8Array(sig), (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
 /** Comparaison en temps constant. */

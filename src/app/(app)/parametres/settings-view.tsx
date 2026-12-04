@@ -1,6 +1,7 @@
 "use client";
 
-import { Dumbbell, Link2, Plus, RotateCcw, Star, Trash2, Wand2, X } from "lucide-react";
+import { Dumbbell, Link2, LogOut, Plus, RotateCcw, Star, Trash2, Wand2, X } from "lucide-react";
+import { signOut } from "@/app/connexion/actions";
 import { type ReactNode, useMemo, useState } from "react";
 import { EventDialog } from "@/components/calendar/event-dialog";
 import { PageHeader } from "@/components/shell/page-header";
@@ -43,7 +44,7 @@ export function SettingsView({
   connection,
   hasManualClasses,
 }: {
-  user: { name: string; level: string | null };
+  user: { name: string; level: string | null; username: string };
   prefs: Preferences;
   subjects: Subject[];
   activities: CalendarEvent[];
@@ -52,6 +53,7 @@ export function SettingsView({
   hasManualClasses: boolean;
 }) {
   const { pending, execute } = useAction();
+  const username = user.username;
   const [name, setName] = useState(user.name);
   const [level, setLevel] = useState(user.level ?? "");
   const [prefs, setPrefs] = useState<EditablePrefs>(initialPrefs);
@@ -304,12 +306,23 @@ export function SettingsView({
             <Button
               variant="danger"
               onClick={() => {
-                if (confirm("Effacer toutes tes données (emploi du temps, tâches, réglages) ? C’est définitif.")) execute(() => resetAllData());
+                if (confirm("Effacer toutes tes données (emploi du temps, tâches, réglages, connexion École Directe) ? Ton compte est conservé. C’est définitif.")) execute(() => resetAllData());
               }}
             >
               <Trash2 className="size-4" /> Tout effacer
             </Button>
           </div>
+        </Section>
+
+        <Section title="Compte">
+          <p className="mb-3 text-sm text-muted">
+            Connecté en tant que <b className="text-text">{username}</b>
+          </p>
+          <form action={signOut}>
+            <Button type="submit">
+              <LogOut className="size-4" /> Se déconnecter
+            </Button>
+          </form>
         </Section>
       </div>
 
