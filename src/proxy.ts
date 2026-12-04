@@ -19,5 +19,5 @@ export async function proxy(request: NextRequest) {
 
 export const config = {
   // Tout sauf la page de connexion et les fichiers statiques.
-  matcher: ["/((?!acces|_next/static|_next/image|favicon.ico|robots.txt).*)"],
+  matcher: ["/((?!acces|api/sante|_next/static|_next/image|favicon.ico|robots.txt).*)"],
 };
