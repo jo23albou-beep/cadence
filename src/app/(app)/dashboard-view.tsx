@@ -54,7 +54,8 @@ export function DashboardView(
   const [, startTransition] = useTransition();
 
   const [sessions, setStatus] = useOptimistic(
-    [...props.todaySessions, ...props.toConfirm],
+    // Une session d'aujourd'hui déjà terminée est dans les deux listes : une seule fois ici.
+    [...new Map([...props.todaySessions, ...props.toConfirm].map((s) => [s.id, s])).values()],
     (state, change: { id: string; status: SessionView["status"] }) =>
       state.map((s) => (s.id === change.id ? { ...s, status: change.status } : s)),
   );
