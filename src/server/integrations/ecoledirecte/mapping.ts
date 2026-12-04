@@ -182,7 +182,8 @@ function estimate(text: string, isTest: boolean): number {
 
 function titleFrom(text: string, subject: string | undefined, isTest: boolean): string {
   const firstLine = text.split("\n").map((l) => l.trim()).find((l) => l.length > 0) ?? "";
-  const base = firstLine.replace(/^[•\-–*]\s*/, "");
+  // Puce en tête ; ponctuation d'introduction en fin (« Algopython : », « Pour lundi, ») : la suite est dans les consignes.
+  const base = firstLine.replace(/^[•\-–*]\s*/, "").replace(/[\s:;,\-–—]+$/, "");
   const short = base.length > 90 ? `${base.slice(0, 87).replace(/\s+\S*$/, "")}…` : base;
   const subjectLabel = subject ? prettySubjectName(subject) : "";
   if (isTest) return short ? `Contrôle — ${short}` : `Contrôle${subjectLabel ? ` de ${subjectLabel}` : ""}`;

@@ -96,6 +96,17 @@ describe("mapHomework", () => {
     expect(out[2]).toMatchObject({ externalId: "12", title: "Travail à faire — Anglais", done: true, notes: null });
   });
 
+  it("retire la ponctuation d'introduction en fin de titre", () => {
+    const titleOf = (html: string) =>
+      mapHomework(
+        { "2026-12-09": [{ idDevoir: 1, matiere: "TECHNOLOGIE", aFaire: true }] },
+        { "2026-12-09": { matieres: [{ id: 1, aFaire: { idDevoir: 1, contenu: b64(html) } }] } },
+      )[0].title;
+    expect(titleOf("<p>Algopython:</p><p>Finir les niveaux 1 à 5</p>")).toBe("Algopython");
+    expect(titleOf("<p>Pour lundi :</p><p>Exercice 4</p>")).toBe("Pour lundi");
+    expect(titleOf("<p>Exercice 3 p. 45.</p>")).toBe("Exercice 3 p. 45.");
+  });
+
   it("devine le type de travail", () => {
     expect(guessWorkType("Apprendre la leçon 4", false)).toBe("revision");
     expect(guessWorkType("Rédiger un paragraphe argumenté", false)).toBe("redaction");
