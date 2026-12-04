@@ -6,3 +6,4 @@ data/.secret
 next-env.d.ts
 .env*.local
 cadence.zip
+.ed-fa.local.json
