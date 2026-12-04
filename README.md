@@ -6,7 +6,29 @@ généré automatiquement**, qui s'adapte à chaque changement.
 > Analyse du concept, architecture, connexion Pronote / École Directe, moteur de
 > planification et modèle de données : voir [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 
-## ▶ Ouvrir Cadence en un clic
+## ▶ Mettre Cadence en ligne (Vercel, gratuit)
+
+Une adresse fixe (`https://<ton-projet>.vercel.app`), sur ordinateur et téléphone, protégée
+par un mot de passe.
+
+1. **Compte** : https://vercel.com/signup → *Continue with GitHub*.
+2. **Projet** : https://vercel.com/new → importer le dépôt `cadence` → dans
+   *Environment Variables*, ajouter `APP_PASSWORD` = le mot de passe du site → **Deploy**.
+3. **Base de données** : dans le projet, onglet **Storage** → *Create Database* → **Turso**
+   → créer (offre gratuite) → la connecter au projet.
+   *Sinon* : créer une base sur https://turso.tech et ajouter à la main `DATABASE_URL`
+   (`libsql://…`) et `DATABASE_AUTH_TOKEN`.
+4. **Redéployer** : onglet *Deployments* → **⋯** sur le dernier → *Redeploy*.
+
+Tant qu'une étape manque, le site affiche ce qu'il reste à faire. Le schéma de la base est
+créé automatiquement. Ensuite, chaque modification poussée sur GitHub est mise en ligne
+toute seule.
+
+> Les identifiants École Directe sont chiffrés avec une clé dérivée d'`APP_PASSWORD`
+> (ou de `CADENCE_SECRET` si défini) : changer ce mot de passe demande de reconnecter
+> École Directe.
+
+## Ouvrir Cadence dans GitHub Codespaces
 
 [![Ouvrir Cadence](https://github.com/codespaces/badge.svg)](https://codespaces.new/jo23albou-beep/cadence?quickstart=1)
 
