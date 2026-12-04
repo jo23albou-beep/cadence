@@ -10,8 +10,6 @@ import {
   EcoleDirecteError,
   type EdFa,
   type EdHomeworkDay,
-  type EdLoginResult,
-  type EdRememberedSession,
   type EdStudent,
 } from "./client";
 import { colorFor, mapHomework, mapLessons, matchSubject } from "./mapping";
@@ -31,8 +29,6 @@ interface StoredCredentials {
   motdepasse: string;
   fa: EdFa | null;
   studentId: number;
-  uuid?: string;
-  session?: EdRememberedSession | null;
 }
 
 // ---------------------------------------------------------------------------
@@ -46,8 +42,6 @@ interface Pending {
   replaceManual: boolean;
   rawOptions: string[];
   fa: EdFa | null;
-  uuid: string;
-  session: EdRememberedSession | null;
   students: EdStudent[];
   expires: number;
 }
@@ -83,8 +77,7 @@ export async function startConnect(
   replaceManual: boolean,
 ): Promise<ConnectStep> {
   const client = new EcoleDirecteClient();
-  const uuid = randomUUID();
-  const result = await client.login(identifiant, motdepasse, null, uuid);
+  const result = await client.login(identifiant, motdepasse);
   const p: Pending = {
     userId,
     client,
@@ -93,8 +86,6 @@ export async function startConnect(
     replaceManual,
     rawOptions: [],
     fa: null,
-    uuid,
-    session: null,
     students: [],
     expires: Date.now() + 10 * 60_000,
   };
@@ -106,7 +97,6 @@ export async function startConnect(
     p.rawOptions = q.raw;
     return { step: "question", pendingId, question: q.question, options: q.options };
   }
-  p.session = result.session;
   return afterLogin(pendingId, p, result.students);
 }
 
@@ -115,9 +105,9 @@ export async function answerQuestion(userId: string, pendingId: string, optionIn
   const raw = p.rawOptions[optionIndex];
   if (raw === undefined) throw new EcoleDirecteError("Choisis une réponse.");
   p.fa = await p.client.answerSecurityQuestion(raw);
-  const result = await p.client.login(p.identifiant, p.motdepasse, p.fa, p.uuid);
+  // Comme MoyennesED : nouvelle connexion complète avec les clés obtenues.
+  const result = await p.client.login(p.identifiant, p.motdepasse, p.fa);
   if (result.status !== "ok") throw new EcoleDirecteError("École Directe demande encore une vérification. Réessaie.");
-  p.session = result.session;
   return afterLogin(pendingId, p, result.students);
 }
 
@@ -143,8 +133,6 @@ async function finish(pendingId: string, p: Pending, student: EdStudent): Promis
     motdepasse: p.motdepasse,
     fa: p.fa,
     studentId: student.id,
-    uuid: p.uuid,
-    session: p.session,
   };
   const label = studentLabel(student);
   await db
@@ -180,33 +168,10 @@ export async function syncEcoleDirecte(userId: string): Promise<ImportSummary> {
 
   try {
     const creds = decrypt<StoredCredentials>(connection.encryptedToken);
-    let client = new EcoleDirecteClient();
-    let result: EdLoginResult | null = null;
-
-    // 1. Jeton durable : ni mot de passe, ni question de sécurité.
-    if (creds.session) {
-      try {
-        const r = await client.relogin(creds.session, creds.fa);
-        if (r.status === "ok") result = r;
-      } catch (error) {
-        if (error instanceof EcoleDirecteError && error.code === undefined) throw error; // réseau
-      }
-    }
-    // 2. Secours : identifiants mémorisés.
-    if (!result) {
-      client = new EcoleDirecteClient();
-      const r = await client.login(creds.identifiant, creds.motdepasse, creds.fa, creds.session?.uuid ?? creds.uuid);
-      if (r.status === "2fa") {
-        throw new EcoleDirecteError("École Directe demande une nouvelle vérification : reconnecte ton compte.", 250);
-      }
-      result = r;
-    }
-
-    if (result.session && result.session.accessToken !== creds.session?.accessToken) {
-      await db
-        .update(schoolConnections)
-        .set({ encryptedToken: encrypt({ ...creds, session: result.session }) })
-        .where(eq(schoolConnections.id, connection.id));
+    const client = new EcoleDirecteClient();
+    const result = await client.login(creds.identifiant, creds.motdepasse, creds.fa);
+    if (result.status === "2fa") {
+      throw new EcoleDirecteError("École Directe demande une nouvelle vérification : reconnecte ton compte.", 250);
     }
     return await importData(userId, client, creds.studentId);
   } catch (error) {
