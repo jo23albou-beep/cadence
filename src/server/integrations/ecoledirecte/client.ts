@@ -15,6 +15,8 @@
  *  5. Données : `X-Token` (jeton du corps de la connexion) + `X-Gtk` + `Cookie`.
  */
 
+import { createHash } from "node:crypto";
+
 /** Surchargeable pour les tests de bout en bout (faux serveur École Directe). */
 const BASE = process.env.ECOLEDIRECTE_API_URL ?? "https://api.ecoledirecte.com/v3";
 const API_VERSION = "4.96.3";
@@ -163,6 +165,11 @@ export class EcoleDirecteClient {
    */
   async login(identifiant: string, motdepasse: string, fa?: EdFa | null): Promise<EdLoginResult> {
     await this.fetchGtk();
+    // DIAGNOSTIC TEMPORAIRE (code 505 en ligne) : empreintes tronquées, rien en clair.
+    console.info(
+      `[ecoledirecte] diag : id#${fingerprint(identifiant)} mdp#${fingerprint(motdepasse)} fa=${fa ? "oui" : "non"} ` +
+        `cookies=${this.cookie.split("; ").length} gtk=${this.gtk ? "oui" : "non"} région=${process.env.VERCEL_REGION ?? "locale"}`,
+    );
     const body = {
       identifiant: encodeURIComponent(identifiant),
       motdepasse: encodeURIComponent(motdepasse),
@@ -335,6 +342,11 @@ export function studentsFrom(accounts: EdAccount[]): EdStudent[] {
     }
   }
   return out;
+}
+
+/** DIAGNOSTIC TEMPORAIRE : 6 caractères d'empreinte, trop courts pour retrouver la valeur. */
+function fingerprint(value: string): string {
+  return createHash("sha256").update(`cadence-diag:${value}`).digest("hex").slice(0, 6);
 }
 
 export function decodeBase64(value: string | undefined | null): string {
